@@ -23,6 +23,7 @@ import type {
 } from '@console/app/src/components/data-view/types';
 import { useColumnWidthSettings } from '@console/app/src/components/data-view/useResizableColumnProps';
 import { PodDisruptionBudgetField } from '@console/app/src/components/pdb/PodDisruptionBudgetField';
+import { selectorToString } from '@console/dynamic-plugin-sdk/src/utils/k8s';
 import { getGroupVersionKindForModel } from '@console/dynamic-plugin-sdk/src/utils/k8s/k8s-ref';
 import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
 import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
@@ -48,6 +49,7 @@ import { SectionHeading } from './utils/headings';
 import { PodsComponent, navFactory } from './utils/horizontal-nav';
 import { LabelList } from './utils/label-list';
 import { ResourceLink } from './utils/resource-link';
+import { Selector } from './utils/selector';
 import { LoadingBox } from './utils/status-box';
 
 const kind = referenceForModel(JobModel);
@@ -56,6 +58,7 @@ const tableColumnInfo = [
   { id: 'name' },
   { id: 'namespace' },
   { id: 'labels' },
+  { id: 'selector' },
   { id: 'completions' },
   { id: 'type' },
   { id: 'created' },
@@ -98,15 +101,18 @@ const getDataViewRows: GetDataViewRows<JobKind> = (data, columns) =>
         cell: <LabelList kind={kind} labels={obj.metadata.labels} />,
       },
       [tableColumnInfo[3].id]: {
-        cell: <Completions obj={obj} completions={completions} />,
+        cell: <Selector selector={obj.spec.selector} namespace={namespace} />,
       },
       [tableColumnInfo[4].id]: {
-        cell: type,
+        cell: <Completions obj={obj} completions={completions} />,
       },
       [tableColumnInfo[5].id]: {
-        cell: <Timestamp timestamp={obj.metadata.creationTimestamp} />,
+        cell: type,
       },
       [tableColumnInfo[6].id]: {
+        cell: <Timestamp timestamp={obj.metadata.creationTimestamp} />,
+      },
+      [tableColumnInfo[7].id]: {
         cell: <LazyActionMenu context={context} />,
         props: actionsCellProps,
       },
@@ -266,37 +272,48 @@ const useJobsColumns = (): {
         },
       },
       {
-        title: t('Completions'),
+        title: t('Pod selector'),
         id: tableColumnInfo[3].id,
         sort: (data, direction) =>
-          data.sort(sortResourceByValue<JobKind>(direction, sorts.jobCompletionsSucceeded)),
-        resizableProps: getResizableProps(tableColumnInfo[3].id),
+          data.sort(
+            sortResourceByValue(direction, (obj) => selectorToString(obj.spec?.selector ?? {})),
+          ),
         props: {
           modifier: 'nowrap' as const,
         },
       },
       {
-        title: t('Type'),
+        title: t('Completions'),
         id: tableColumnInfo[4].id,
         sort: (data, direction) =>
-          data.sort(sortResourceByValue<JobKind>(direction, sorts.jobType)),
+          data.sort(sortResourceByValue<JobKind>(direction, sorts.jobCompletionsSucceeded)),
         resizableProps: getResizableProps(tableColumnInfo[4].id),
         props: {
           modifier: 'nowrap' as const,
         },
       },
       {
-        title: t('Created'),
+        title: t('Type'),
         id: tableColumnInfo[5].id,
-        sort: 'metadata.creationTimestamp',
+        sort: (data, direction) =>
+          data.sort(sortResourceByValue<JobKind>(direction, sorts.jobType)),
         resizableProps: getResizableProps(tableColumnInfo[5].id),
         props: {
           modifier: 'nowrap' as const,
         },
       },
       {
-        title: '',
+        title: t('Created'),
         id: tableColumnInfo[6].id,
+        sort: 'metadata.creationTimestamp',
+        resizableProps: getResizableProps(tableColumnInfo[6].id),
+        props: {
+          modifier: 'nowrap' as const,
+        },
+      },
+      {
+        title: '',
+        id: tableColumnInfo[7].id,
         props: {
           ...actionsCellProps,
         },

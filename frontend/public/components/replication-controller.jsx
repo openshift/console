@@ -17,6 +17,7 @@ import {
 } from '@console/app/src/components/data-view/ConsoleDataView';
 import { useColumnWidthSettings } from '@console/app/src/components/data-view/useResizableColumnProps';
 import { PodDisruptionBudgetField } from '@console/app/src/components/pdb/PodDisruptionBudgetField';
+import { selectorToString } from '@console/dynamic-plugin-sdk/src/utils/k8s';
 import { getGroupVersionKindForModel } from '@console/dynamic-plugin-sdk/src/utils/k8s/k8s-ref';
 import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
 import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
@@ -38,6 +39,7 @@ import { SectionHeading } from './utils/headings';
 import { navFactory, PodsComponent } from './utils/horizontal-nav';
 import { OwnerReferences } from './utils/owner-references';
 import { ResourceLink } from './utils/resource-link';
+import { Selector } from './utils/selector';
 import { LoadingBox } from './utils/status-box';
 import { VolumesTable } from './volumes-table';
 import { ReplicasCount } from './workload-table';
@@ -161,6 +163,7 @@ const tableColumnInfo = [
   { id: 'namespace' },
   { id: 'status' },
   { id: 'phase' },
+  { id: 'selector' },
   { id: 'owner' },
   { id: 'created' },
   { id: '' },
@@ -193,12 +196,15 @@ const getDataViewRows = (data, columns) =>
         cell: <Status status={phase} />,
       },
       [tableColumnInfo[4].id]: {
-        cell: <OwnerReferences resource={obj} />,
+        cell: <Selector selector={obj.spec.selector} namespace={namespace} />,
       },
       [tableColumnInfo[5].id]: {
-        cell: <Timestamp timestamp={obj.metadata.creationTimestamp} />,
+        cell: <OwnerReferences resource={obj} />,
       },
       [tableColumnInfo[6].id]: {
+        cell: <Timestamp timestamp={obj.metadata.creationTimestamp} />,
+      },
+      [tableColumnInfo[7].id]: {
         cell: <LazyActionMenu context={context} />,
         props: actionsCellProps,
       },
@@ -260,26 +266,37 @@ const useReplicationControllersColumns = () => {
         },
       },
       {
-        title: t('Owner'),
+        title: t('Pod selector'),
         id: tableColumnInfo[4].id,
-        sort: 'metadata.ownerReferences[0].name',
-        resizableProps: getResizableProps(tableColumnInfo[4].id),
+        sort: (data, direction) =>
+          data.sort(
+            sortResourceByValue(direction, (obj) => selectorToString(obj.spec?.selector ?? {})),
+          ),
         props: {
           modifier: 'nowrap',
         },
       },
       {
-        title: t('Created'),
+        title: t('Owner'),
         id: tableColumnInfo[5].id,
-        sort: 'metadata.creationTimestamp',
+        sort: 'metadata.ownerReferences[0].name',
         resizableProps: getResizableProps(tableColumnInfo[5].id),
         props: {
           modifier: 'nowrap',
         },
       },
       {
-        title: '',
+        title: t('Created'),
         id: tableColumnInfo[6].id,
+        sort: 'metadata.creationTimestamp',
+        resizableProps: getResizableProps(tableColumnInfo[6].id),
+        props: {
+          modifier: 'nowrap',
+        },
+      },
+      {
+        title: '',
+        id: tableColumnInfo[7].id,
         props: {
           ...actionsCellProps,
         },
