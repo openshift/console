@@ -175,8 +175,8 @@ const defaultProps = {
   chartHasValues: true,
   helmActionConfig: {
     type: HelmActionType.Create,
-    title: 'Install Helm Chart',
-    subTitle: 'Install a Helm Chart to create a Helm Release.',
+    title: 'Install Helm chart',
+    subTitle: 'Install a Helm chart to create a Helm Release.',
     helmReleaseApi: '/api/helm/release',
     fetch: jest.fn(),
     redirectURL: '/helm-releases',
@@ -195,7 +195,7 @@ describe('HelmInstallUpgradeForm', () => {
   it('should render the form title and release name field', () => {
     renderWithProviders(<HelmInstallUpgradeForm {...defaultProps} />);
 
-    expect(screen.getByText('Install Helm Chart')).toBeVisible();
+    expect(screen.getByText('Install Helm chart')).toBeVisible();
     expect(screen.getByLabelText('Release name')).toBeVisible();
     expect(screen.getByText('A unique name for the Helm release.')).toBeVisible();
   });
@@ -223,7 +223,7 @@ describe('HelmInstallUpgradeForm', () => {
 
     expect(
       screen.getByText(
-        /Helm release is not configurable since the Helm Chart doesn't define any values/,
+        /Helm release is not configurable since the Helm chart doesn't define any values/,
       ),
     ).toBeVisible();
   });
@@ -232,7 +232,7 @@ describe('HelmInstallUpgradeForm', () => {
     const chartError = new Error('Chart fetch failed');
     renderWithProviders(<HelmInstallUpgradeForm {...defaultProps} chartError={chartError} />);
 
-    expect(screen.getByText('Helm Chart cannot be installed')).toBeVisible();
+    expect(screen.getByText('Helm chart cannot be installed')).toBeVisible();
     expect(screen.getByLabelText('Release name')).toBeDisabled();
   });
 
@@ -285,6 +285,6 @@ describe('HelmInstallUpgradeForm', () => {
       />,
     );
 
-    expect(screen.getByText('Secret for Basic authentication')).toBeVisible();
+    expect(screen.getByText('Secret for basic authentication')).toBeVisible();
   });
 });

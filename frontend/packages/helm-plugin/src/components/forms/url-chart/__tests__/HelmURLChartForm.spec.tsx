@@ -138,7 +138,7 @@ describe('HelmURLChartForm', () => {
   it('should render the form title and description', () => {
     renderWithProviders(<HelmURLChartForm {...defaultProps} />);
 
-    expect(screen.getByText('Install Helm Chart from URL')).toBeVisible();
+    expect(screen.getByText('Install Helm chart from URL')).toBeVisible();
   });
 
   it('should render Chart URL, Release name, and Chart version input fields', () => {
@@ -149,10 +149,10 @@ describe('HelmURLChartForm', () => {
     expect(screen.getByLabelText('Chart version')).toBeVisible();
   });
 
-  it('should render the Secret for Basic authentication dropdown', () => {
+  it('should render the Secret for basic authentication dropdown', () => {
     renderWithProviders(<HelmURLChartForm {...defaultProps} />);
 
-    expect(screen.getByText('Secret for Basic authentication')).toBeVisible();
+    expect(screen.getByText('Secret for basic authentication')).toBeVisible();
   });
 
   it('should render Next as the submit button label', () => {

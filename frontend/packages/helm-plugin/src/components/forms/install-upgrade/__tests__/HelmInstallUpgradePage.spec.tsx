@@ -41,7 +41,7 @@ jest.mock('@console/shared/src/utils/console-fetch', () => ({
 jest.mock('../../../../utils/helm-utils', () => ({
   getHelmActionConfig: () => ({
     type: 'Create',
-    title: 'Install Helm Chart',
+    title: 'Install Helm chart',
     helmReleaseApi: '/api/helm/chart?url=test-chart-url',
     fetch: jest.fn(),
     redirectURL: '/topology',

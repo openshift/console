@@ -140,7 +140,7 @@ describe('CreateHelmChartRepositoryForm', () => {
   it('should render the form title for creating a new repository', () => {
     renderWithProviders(<CreateHelmChartRepositoryForm {...defaultProps} />);
 
-    expect(screen.getByText('Create Helm Chart Repository')).toBeVisible();
+    expect(screen.getByText('Create Helm chart repository')).toBeVisible();
   });
 
   it('should render the form and YAML editors via SyncedEditorField', () => {
@@ -199,6 +199,6 @@ describe('CreateHelmChartRepositoryForm', () => {
   it('should show the form description text', () => {
     renderWithProviders(<CreateHelmChartRepositoryForm {...defaultProps} />);
 
-    expect(screen.getByText('Add Helm Chart repository.')).toBeVisible();
+    expect(screen.getByText('Add Helm chart repository.')).toBeVisible();
   });
 });
