@@ -1,3 +1,5 @@
+import type KubernetesClient from '../../clients/kubernetes-client';
+import { isNotFound } from '../../clients/kubernetes-client';
 import { test, expect } from '../../fixtures';
 import { warmupSPA } from '../../pages/base-page';
 import { WebTerminalConfigPage } from '../../pages/web-terminal-config-page';
@@ -13,6 +15,39 @@ const TEMPLATE_VERSION = 'v1alpha2';
 const TEMPLATE_PLURAL = 'devworkspacetemplates';
 const OPERATOR_NAMESPACE = 'openshift-operators';
 const TEMPLATE_NAMES = ['web-terminal-tooling', 'web-terminal-exec'];
+const TEMPLATE_CREATION_TIMEOUT_MS = 60_000;
+const TEMPLATE_POLL_INTERVAL_MS = 2_000;
+
+// The operator creates these templates at startup, a few seconds after its pod reports Ready.
+async function getTemplateOnceCreated(
+  k8sClient: KubernetesClient,
+  name: string,
+  deadline: number,
+): Promise<unknown> {
+  while (true) {
+    try {
+      return await k8sClient.getCustomResource(
+        TEMPLATE_GROUP,
+        TEMPLATE_VERSION,
+        OPERATOR_NAMESPACE,
+        TEMPLATE_PLURAL,
+        name,
+      );
+    } catch (err) {
+      if (!isNotFound(err)) {
+        throw err;
+      }
+      if (Date.now() >= deadline) {
+        throw new Error(
+          `not created by the Web Terminal operator within ${
+            TEMPLATE_CREATION_TIMEOUT_MS / 1000
+          }s: ${err}`,
+        );
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, TEMPLATE_POLL_INTERVAL_MS));
+  }
+}
 
 test.describe('Customization of web terminal options', () => {
   // The images above are synthetic digests, and saving them writes straight
@@ -26,15 +61,13 @@ test.describe('Customization of web terminal options', () => {
   test.beforeAll(async ({ k8sClient }) => {
     await ensureWebTerminalOperatorInstalled(k8sClient);
     const snapshotErrors: string[] = [];
+    const templateDeadline = Date.now() + TEMPLATE_CREATION_TIMEOUT_MS;
     for (const name of TEMPLATE_NAMES) {
       try {
-        const template = (await k8sClient.getCustomResource(
-          TEMPLATE_GROUP,
-          TEMPLATE_VERSION,
-          OPERATOR_NAMESPACE,
-          TEMPLATE_PLURAL,
-          name,
-        )) as { spec?: unknown; metadata?: { annotations?: unknown } };
+        const template = (await getTemplateOnceCreated(k8sClient, name, templateDeadline)) as {
+          spec?: unknown;
+          metadata?: { annotations?: unknown };
+        };
         if (!template?.spec) {
           throw new Error(`DevWorkspaceTemplate ${name} has no spec`);
         }
