@@ -142,10 +142,10 @@ export const ClusterAPIWatchAlert: FC<{ error: unknown }> = ({ error }) => {
   );
 };
 
-type WatchResourceState = {
+interface WatchResourceState {
   loaded: boolean;
   loadError?: unknown;
-};
+}
 
 /**
  * Machines list loaded/error for the combined page vs MachineSet Machines tab.

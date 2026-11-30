@@ -215,6 +215,50 @@
     }
   },
   {
+    "type": "console.page/resource/list",
+    "properties": {
+      "model": {
+        "group": "cluster.x-k8s.io",
+        "version": "v1beta2",
+        "kind": "Machine"
+      },
+      "component": { "$codeRef": "capiMachinePages.MachineListPage" }
+    }
+  },
+  {
+    "type": "console.page/resource/details",
+    "properties": {
+      "model": {
+        "group": "cluster.x-k8s.io",
+        "version": "v1beta2",
+        "kind": "Machine"
+      },
+      "component": { "$codeRef": "capiMachinePages.MachineDetailsPage" }
+    }
+  },
+  {
+    "type": "console.page/resource/list",
+    "properties": {
+      "model": {
+        "group": "cluster.x-k8s.io",
+        "version": "v1beta2",
+        "kind": "MachineSet"
+      },
+      "component": { "$codeRef": "capiMachinePages.MachineSetListPage" }
+    }
+  },
+  {
+    "type": "console.page/resource/details",
+    "properties": {
+      "model": {
+        "group": "cluster.x-k8s.io",
+        "version": "v1beta2",
+        "kind": "MachineSet"
+      },
+      "component": { "$codeRef": "capiMachinePages.MachineSetDetailsPage" }
+    }
+  },
+  {
     "type": "console.tab/horizontalNav",
     "properties": {
       "model": {
