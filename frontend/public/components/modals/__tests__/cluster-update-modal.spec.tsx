@@ -130,7 +130,7 @@ describe('ClusterUpdateModal paused MachineConfigPools acknowledgement', () => {
     expect(screen.getByTestId('confirm-action')).toBeDisabled();
     expect(
       screen.getByText(
-        'Unable to load MachineConfigPools. Paused pools cannot be checked, so Full cluster update cannot proceed.',
+        'Unable to load MachineConfigPools, so the console cannot check for paused pools. Try reloading the page, or check that you have permission to list MachineConfigPools. To update only the control plane, select "Control plane only update".',
       ),
     ).toBeVisible();
   });

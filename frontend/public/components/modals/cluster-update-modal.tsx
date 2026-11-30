@@ -16,7 +16,7 @@ import {
 } from '@patternfly/react-core';
 import { RhUiAiInfoIcon } from '@patternfly/react-icons';
 import * as _ from 'lodash';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import type { OverlayComponent } from '@console/dynamic-plugin-sdk/src/app/modal-support/OverlayProvider';
 import { useK8sWatchResource } from '@console/internal/components/utils/k8s-watch-hook';
 import { UpdateWorkflowOLSButton } from '@console/shared/src/components/cluster-updates/explain-button';
@@ -136,7 +136,7 @@ export const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
   const machineConfigPoolsLoadErrorMessage =
     upgradeType === UpgradeTypes.Full && machineConfigPoolsLoadError
       ? t(
-          'Unable to load MachineConfigPools. Paused pools cannot be checked, so Full cluster update cannot proceed.',
+          'Unable to load MachineConfigPools, so the console cannot check for paused pools. Try reloading the page, or check that you have permission to list MachineConfigPools. To update only the control plane, select "Control plane only update".',
         )
       : '';
   const desiredRecommendedUpdate = useMemo(
@@ -323,9 +323,11 @@ export const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
               <>
                 {t('Update options')}
                 <FieldLevelHelp>
-                  {t(
-                    'Full cluster update allows you to update all your Nodes, but takes longer. Control plane only update allows you to pause worker and custom pool Nodes to accommodate your maintenance schedule.',
-                  )}
+                  <Trans t={t} ns="public">
+                    <strong>Full cluster update</strong> updates all your nodes, but takes longer.{' '}
+                    <strong>Control plane only update</strong> lets you pause worker and custom pool
+                    nodes to fit your maintenance schedule.
+                  </Trans>
                 </FieldLevelHelp>
               </>
             }
@@ -339,7 +341,7 @@ export const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
               id={UpgradeTypes.Full}
               value={UpgradeTypes.Full}
               description={t(
-                '{{master}}, {{worker}}, and custom pool {{resource}} are updated concurrently. This might take longer, so make sure to allocate enough time for maintenance.',
+                'Updates {{master}}, {{worker}}, and custom pool {{resource}} at the same time. This might take longer, so allocate enough time for maintenance.',
                 {
                   master: NodeTypeNames.Master,
                   worker: NodeTypeNames.Worker,
@@ -354,14 +356,15 @@ export const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
                   <Alert
                     variant="warning"
                     isInline
-                    title={t('Paused MachineConfigPools will be resumed')}
+                    title={t('Paused MachineConfigPools will resume')}
                     data-test="update-cluster-modal-paused-nodes-warning"
                   >
                     <Content component={ContentVariants.p}>
-                      {t(
-                        'The cluster will resume updates for the following paused pools: {{pausedPoolNames}}. To update only the control plane, select "Control plane only update" below.',
-                        { pausedPoolNames },
-                      )}
+                      <Trans t={t} ns="public">
+                        Updates resume for these paused MachineConfigPools: {{ pausedPoolNames }}.
+                        To update only the control plane, select{' '}
+                        <strong>Control plane only update</strong>.
+                      </Trans>
                     </Content>
                     <Checkbox
                       className="pf-v6-u-mt-sm"
@@ -372,7 +375,7 @@ export const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
                         setAcknowledgedPausedPoolNames(checked ? pausedPoolNames : '')
                       }
                       label={t(
-                        'I understand that Full cluster update will resume these paused pools',
+                        'I understand that a full cluster update resumes these paused MachineConfigPools.',
                       )}
                     />
                   </Alert>
@@ -388,7 +391,7 @@ export const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
               id={UpgradeTypes.Partial}
               value={UpgradeTypes.Partial}
               description={t(
-                'Pause {{worker}} or custom pool {{resource}} updates to accommodate your maintenance schedule.',
+                'Pause {{worker}} or custom pool {{resource}} updates to fit your maintenance schedule.',
                 { worker: NodeTypeNames.Worker, resource: NodeModel.label },
               )}
               className="pf-v6-u-mb-md"
@@ -414,7 +417,7 @@ export const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
               isInline
               title={
                 <>
-                  <Content component={ContentVariants.p}>{t('Update Prerequisites')}</Content>
+                  <Content component={ContentVariants.p}>{t('Update prerequisites')}</Content>
                   <Content component={ContentVariants.small}>
                     {t('Updating from {{currentVersion}} to {{desiredVersion}}', {
                       currentVersion,
