@@ -23,6 +23,7 @@ import type {
   RowFilter as RowFilterExt,
   K8sResourceKindReference,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
+import { selectorToString } from '@console/dynamic-plugin-sdk/src/utils/k8s';
 import { defaultChannelFor } from '@console/operator-lifecycle-manager/src/components';
 import type { PackageManifestKind } from '@console/operator-lifecycle-manager/src/types';
 import { ALL_NAMESPACES_KEY } from '@console/shared/src/constants/common';
@@ -73,6 +74,7 @@ export const sorts = {
   jobCompletionsSucceeded: (job) => job?.status?.succeeded || 0,
   jobType: (job) => getJobTypeAndCompletions(job).type,
   numReplicas: (resource) => _.toInteger(_.get(resource, 'status.replicas')),
+  selectorSort: (resource) => selectorToString(resource?.spec?.selector ?? {}),
   namespaceCPU: (ns: K8sResourceKind): number => UIActions.getNamespaceMetric(ns, 'cpu'),
   namespaceMemory: (ns: K8sResourceKind): number => UIActions.getNamespaceMetric(ns, 'memory'),
   podCPU: (pod: PodKind): number => UIActions.getPodMetric(pod, 'cpu'),
