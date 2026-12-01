@@ -231,6 +231,11 @@ const OperatorHubSubscribeForm: FC<OperatorHubSubscribeFormProps> = (props) => {
     verb: 'patch',
     name: CONSOLE_OPERATOR_CONFIG_NAME,
   });
+  const canCreateSubscription = useAccessReview({
+    group: SubscriptionModel.apiGroup,
+    resource: SubscriptionModel.plural,
+    verb: 'create',
+  });
   const csvPlugins = getClusterServiceVersionPlugins(currentCSVDesc?.annotations);
 
   const initializationResourceReference = initializationResource
@@ -1172,7 +1177,7 @@ const OperatorHubSubscribeForm: FC<OperatorHubSubscribeFormProps> = (props) => {
               <Button
                 data-test="install-operator"
                 onClick={() => submit()}
-                isDisabled={formValid()}
+                isDisabled={formValid() || !canCreateSubscription}
                 variant="primary"
               >
                 {t('Install')}
