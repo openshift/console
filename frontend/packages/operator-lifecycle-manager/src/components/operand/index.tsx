@@ -356,7 +356,11 @@ const DefaultProvidedAPIPage: FC<DefaultProvidedAPIPageProps> = (props) => {
       >
         <ListPageCreateLink
           to={createPath}
-          createAccessReview={{ groupVersionKind: { group, version, kind }, namespace }}
+          createAccessReview={{
+            groupVersionKind: { group, version, kind },
+            // Cluster-scoped operands must not use the active namespace in the SAR.
+            namespace: namespaced ? namespace : undefined,
+          }}
         >
           {t('Create {{label}}', { label })}
         </ListPageCreateLink>

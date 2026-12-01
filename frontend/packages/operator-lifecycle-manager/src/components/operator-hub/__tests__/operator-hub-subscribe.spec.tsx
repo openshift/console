@@ -1,9 +1,9 @@
 import { screen } from '@testing-library/react';
-import { useAccessReview } from '@console/internal/components/utils/rbac';
 import {
   useK8sWatchResource,
   useK8sWatchResources,
 } from '@console/internal/components/utils/k8s-watch-hook';
+import { useAccessReview } from '@console/internal/components/utils/rbac';
 import { renderWithProviders } from '@console/shared/src/test-utils/unit-test-utils';
 import { testPackageManifest } from '../../../../mocks';
 import { OperatorHubSubscribePage } from '../operator-hub-subscribe';
@@ -88,7 +88,7 @@ jest.mock('react-router', () => ({
     state: null,
     key: 'default',
   }),
-  Link: jest.fn(({ children }) => <a>{children}</a>),
+  Link: jest.fn(({ children, to }) => <a href={typeof to === 'string' ? to : '#'}>{children}</a>),
 }));
 
 jest.mock('../../cluster-service-version-logo', () => ({
@@ -184,14 +184,14 @@ describe('OperatorHubSubscribePage', () => {
     expect(installButton).toBeDisabled();
   });
 
-  it('enables the Install button when user has create permission on Subscription and form is valid', () => {
-    // Both calls return true
+  it('shows the Install button when user has create permission on Subscription', () => {
+    // Both access-review calls return true (console config patch + subscription create).
     mockUseAccessReview.mockReturnValue(true);
 
     renderWithProviders(<OperatorHubSubscribePage />);
 
-    // The install button may still be disabled due to formValid() if fields are not filled in,
-    // but it should exist in the DOM
+    // Button remains visible when create is allowed. It may still be disabled by formValid()
+    // until channel/namespace/approval are set; RBAC gating is covered by the previous test.
     expect(screen.getByTestId('install-operator')).toBeInTheDocument();
   });
 });
