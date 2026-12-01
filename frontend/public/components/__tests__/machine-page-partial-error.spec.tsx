@@ -12,8 +12,7 @@ jest.mock('../utils/k8s-watch-hook', () => ({
 }));
 
 jest.mock('../factory/ListPage/ListPageCreate', () => ({
-  __esModule: true,
-  default: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  ListPageCreateLink: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
 }));
 
 // Keep StatusBox so a mistaken page-level 403 still surfaces as Access Denied.
@@ -55,6 +54,17 @@ const mapiMachine: MachineKind = {
   spec: {},
 } as MachineKind;
 
+const capiMachine: MachineKind = {
+  apiVersion: 'cluster.x-k8s.io/v1beta2',
+  kind: 'Machine',
+  metadata: {
+    name: 'capi-worker-1',
+    namespace: 'openshift-cluster-api',
+    uid: 'capi-1',
+  },
+  spec: {},
+} as MachineKind;
+
 const mapiMachineSet: MachineSetKind = {
   apiVersion: 'machine.openshift.io/v1beta1',
   kind: 'MachineSet',
@@ -69,7 +79,21 @@ const mapiMachineSet: MachineSetKind = {
   },
 } as MachineSetKind;
 
-describe('combined Machine / MachineSet pages with CAPI 403', () => {
+const capiMachineSet: MachineSetKind = {
+  apiVersion: 'cluster.x-k8s.io/v1beta2',
+  kind: 'MachineSet',
+  metadata: {
+    name: 'capi-workers',
+    namespace: 'openshift-cluster-api',
+    uid: 'cms-1',
+  },
+  spec: {
+    selector: {},
+    template: { spec: {} },
+  },
+} as MachineSetKind;
+
+describe('combined Machine / MachineSet pages with partial watch failures', () => {
   afterEach(() => {
     jest.clearAllMocks();
   });
@@ -93,6 +117,25 @@ describe('combined Machine / MachineSet pages with CAPI 403', () => {
     expect(screen.queryByTestId('access-denied')).not.toBeInTheDocument();
   });
 
+  it('MachinePage keeps CAPI rows and shows an inline MAPI warning, not Access Denied', () => {
+    useK8sWatchResourcesMock.mockImplementation((resources: Record<string, unknown>) => {
+      if ('mapMachines' in resources && 'capiMachines' in resources) {
+        return {
+          mapMachines: { data: [], loaded: false, loadError: httpError(403, 'mapi forbidden') },
+          capiMachines: { data: [capiMachine], loaded: true, loadError: undefined },
+        };
+      }
+      return {};
+    });
+
+    renderWithProviders(<MachinePage namespace="openshift-cluster-api" />);
+
+    expect(screen.getByText('capi-worker-1')).toBeVisible();
+    expect(screen.getByText('Machine API resources could not be listed')).toBeVisible();
+    expect(screen.queryByText('Restricted access')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('access-denied')).not.toBeInTheDocument();
+  });
+
   it('MachineSetPage keeps MAPI rows and shows an inline CAPI warning, not Access Denied', () => {
     useK8sWatchResourcesMock.mockImplementation((resources: Record<string, unknown>) => {
       if ('mapMachineSets' in resources) {
@@ -105,7 +148,6 @@ describe('combined Machine / MachineSet pages with CAPI 403', () => {
           },
         };
       }
-      // Nested MachineSetList capacity watches — keep them successful so the list can render.
       if ('mapMachines' in resources) {
         return {
           mapMachines: { data: [], loaded: true, loadError: undefined },
@@ -119,6 +161,35 @@ describe('combined Machine / MachineSet pages with CAPI 403', () => {
 
     expect(screen.getByText('mapi-workers')).toBeVisible();
     expect(screen.getByText('Cluster API resources could not be listed')).toBeVisible();
+    expect(screen.queryByText('Restricted access')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('access-denied')).not.toBeInTheDocument();
+  });
+
+  it('MachineSetPage keeps CAPI rows and shows an inline MAPI warning, not Access Denied', () => {
+    useK8sWatchResourcesMock.mockImplementation((resources: Record<string, unknown>) => {
+      if ('mapMachineSets' in resources) {
+        return {
+          mapMachineSets: {
+            data: [],
+            loaded: false,
+            loadError: httpError(403, 'mapi forbidden'),
+          },
+          capiMachineSets: { data: [capiMachineSet], loaded: true, loadError: undefined },
+        };
+      }
+      if ('mapMachines' in resources) {
+        return {
+          mapMachines: { data: [], loaded: true, loadError: undefined },
+          capiMachines: { data: [], loaded: true, loadError: undefined },
+        };
+      }
+      return {};
+    });
+
+    renderWithProviders(<MachineSetPage namespace="openshift-cluster-api" />);
+
+    expect(screen.getByText('capi-workers')).toBeVisible();
+    expect(screen.getByText('Machine API resources could not be listed')).toBeVisible();
     expect(screen.queryByText('Restricted access')).not.toBeInTheDocument();
     expect(screen.queryByTestId('access-denied')).not.toBeInTheDocument();
   });

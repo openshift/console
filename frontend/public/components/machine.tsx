@@ -18,6 +18,7 @@ import { NoModelError } from '@console/dynamic-plugin-sdk/src/utils/k8s/hooks/k8
 import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { Status } from '@console/shared/src/components/status/Status';
+import { ALL_NAMESPACES_KEY } from '@console/shared/src/constants/common';
 import { DASH } from '@console/shared/src/constants/ui';
 import {
   getMachineAddresses,
@@ -35,7 +36,7 @@ import { referenceFor, referenceForModel } from '../module/k8s';
 import { Conditions } from './conditions';
 import { ResourceEventStream } from './events';
 import { DetailsPage } from './factory/details';
-import ListPageCreate from './factory/ListPage/ListPageCreate';
+import { ListPageCreateLink } from './factory/ListPage/ListPageCreate';
 import ListPageHeader from './factory/ListPage/ListPageHeader';
 import { sortResourceByValue } from './factory/Table/sort';
 import { DetailsItem } from './utils/details-item';
@@ -47,6 +48,20 @@ import { NodeLink, ResourceLink } from './utils/resource-link';
 import { LoadingBox } from './utils/status-box';
 
 export const machineReference = referenceForModel(MachineModel);
+
+/** Namespace used for Machine API create when the list is in All namespaces. */
+export const MACHINE_API_DEFAULT_NAMESPACE = 'openshift-machine-api';
+
+/**
+ * Concrete namespace for Machine / MachineSet create actions.
+ * Preserves an explicit namespace; All namespaces falls back to openshift-machine-api.
+ */
+export const getMachineCreateNamespace = (namespace?: string): string => {
+  if (!namespace || namespace === ALL_NAMESPACES_KEY) {
+    return MACHINE_API_DEFAULT_NAMESPACE;
+  }
+  return namespace;
+};
 
 const getWatchErrorStatus = (err: unknown): number | undefined =>
   (err as { response?: { status?: number } })?.response?.status;
@@ -70,76 +85,13 @@ export const getClusterAPIWatchError = (err: unknown): unknown => {
   return err;
 };
 
-/**
- * Combined list page loadError: prefer Machine API failures. When Machine API loaded
- * successfully, never pass Cluster API errors through (inline alert covers partial failure).
- */
-export const getCombinedListLoadError = (
-  mapLoadError: unknown,
-  capiLoadError: unknown,
-  mapLoaded: boolean,
-): unknown => {
-  if (mapLoadError) {
-    return mapLoadError;
-  }
-  if (mapLoaded) {
-    return undefined;
-  }
-  return getClusterAPIWatchError(capiLoadError);
-};
+export type PartialMachineWatchAlertKind = 'forbidden' | 'error';
 
-export type ClusterAPIWatchAlertKind = 'forbidden' | 'error';
-
-/** Inline alert kind for partial Cluster API watch failure on the combined list. */
-export const getClusterAPIWatchAlertKind = (
-  capiLoadError: unknown,
-): ClusterAPIWatchAlertKind | undefined => {
-  if (!capiLoadError || isClusterAPINotInstalledError(capiLoadError)) {
-    return undefined;
-  }
-  if (isClusterAPIForbiddenError(capiLoadError)) {
-    return 'forbidden';
-  }
-  return 'error';
-};
-
-/** Page-level warning/error when Cluster API watch fails but Machine API data can still show. */
-export const ClusterAPIWatchAlert: FC<{ error: unknown }> = ({ error }) => {
-  const { t } = useTranslation('public');
-  const kind = getClusterAPIWatchAlertKind(error);
-  if (!kind) {
-    return null;
-  }
-
-  if (kind === 'forbidden') {
-    return (
-      <Alert
-        isInline
-        className="co-alert"
-        variant="warning"
-        title={t('Cluster API resources could not be listed')}
-      >
-        {t(
-          'You do not have permission to list Cluster API resources. Machine API resources are still shown.',
-        )}
-      </Alert>
-    );
-  }
-
-  const message =
-    (error as { message?: string })?.message ||
-    t('Cluster API resources could not be loaded. Machine API resources are still shown.');
-
-  return (
-    <Alert
-      isInline
-      className="co-alert"
-      variant="danger"
-      title={t('Cluster API resources could not be loaded')}
-    >
-      {message}
-    </Alert>
-  );
+export type PartialMachineWatchAlert = {
+  /** Which API failed while the other still has usable data. */
+  failedAPI: 'machine' | 'cluster';
+  kind: PartialMachineWatchAlertKind;
+  error?: unknown;
 };
 
 interface WatchResourceState {
@@ -147,17 +99,62 @@ interface WatchResourceState {
   loadError?: unknown;
 }
 
+export type CombinedMachineListState = {
+  loaded: boolean;
+  loadError: unknown;
+  alert?: PartialMachineWatchAlert;
+};
+
 /**
- * Machines list loaded/error for the combined page vs MachineSet Machines tab.
- * When `matchClusterAPI` is set, only the selected API's watch may affect the tab —
- * the other API pending or failing must not block or replace the selected list.
- * CAPI-only tabs pass errors through (including 403); combined lists use Step 4 rules.
+ * Combined Machines/MachineSets list loaded/error/alert.
+ * If either API loads successfully, show its rows and warn about the other failure.
+ * Page-level error only when neither watch can supply data and a real failure exists.
+ * Missing optional Cluster API CRDs stay silent.
+ */
+export const getCombinedMachineListState = (
+  mapWatch: WatchResourceState,
+  capiWatch: WatchResourceState,
+): CombinedMachineListState => {
+  const mapUsable = mapWatch.loaded && !mapWatch.loadError;
+  const capiUsable = capiWatch.loaded && !capiWatch.loadError;
+  const capiAbsent = isClusterAPINotInstalledError(capiWatch.loadError);
+  const mapDone = mapWatch.loaded || !!mapWatch.loadError;
+  const capiDone = capiWatch.loaded || !!capiWatch.loadError;
+
+  const loaded = mapUsable || capiUsable || (mapDone && capiDone);
+
+  let loadError: unknown;
+  if (!mapUsable && !capiUsable && mapDone && capiDone) {
+    loadError = mapWatch.loadError || (capiAbsent ? undefined : capiWatch.loadError);
+  }
+
+  let alert: PartialMachineWatchAlert | undefined;
+  if (mapUsable && capiWatch.loadError && !capiAbsent) {
+    alert = {
+      failedAPI: 'cluster',
+      kind: isClusterAPIForbiddenError(capiWatch.loadError) ? 'forbidden' : 'error',
+      error: capiWatch.loadError,
+    };
+  } else if (capiUsable && mapWatch.loadError) {
+    alert = {
+      failedAPI: 'machine',
+      kind: getWatchErrorStatus(mapWatch.loadError) === 403 ? 'forbidden' : 'error',
+      error: mapWatch.loadError,
+    };
+  }
+
+  return { loaded, loadError, alert };
+};
+
+/**
+ * Machines list loaded/error/alert for the combined page vs MachineSet Machines tab.
+ * When `matchClusterAPI` is set, only the selected API's watch may affect the tab.
  */
 export const getMachinePageWatchState = (
   matchClusterAPI: boolean | undefined,
   mapMachines: WatchResourceState,
   capiMachines: WatchResourceState,
-): { loaded: boolean; loadError: unknown } => {
+): CombinedMachineListState => {
   if (matchClusterAPI === true) {
     return {
       loaded: capiMachines.loaded || !!capiMachines.loadError,
@@ -170,14 +167,75 @@ export const getMachinePageWatchState = (
       loadError: mapMachines.loadError,
     };
   }
-  return {
-    loaded: mapMachines.loaded && (capiMachines.loaded || !!capiMachines.loadError),
-    loadError: getCombinedListLoadError(
-      mapMachines.loadError,
-      capiMachines.loadError,
-      mapMachines.loaded,
-    ),
+  return getCombinedMachineListState(mapMachines, capiMachines);
+};
+
+/** Page-level warning when one of the dual watches fails but the other can still show rows. */
+export const PartialMachineWatchAlertBanner: FC<{ alert?: PartialMachineWatchAlert }> = ({
+  alert,
+}) => {
+  const { t } = useTranslation('public');
+  if (!alert) {
+    return null;
+  }
+
+  const isCluster = alert.failedAPI === 'cluster';
+
+  if (alert.kind === 'forbidden') {
+    return (
+      <Alert
+        isInline
+        className="co-alert"
+        variant="warning"
+        title={
+          isCluster
+            ? t('Cluster API resources could not be listed')
+            : t('Machine API resources could not be listed')
+        }
+      >
+        {isCluster
+          ? t(
+              'You do not have permission to list Cluster API resources. Machine API resources are still shown.',
+            )
+          : t(
+              'You do not have permission to list Machine API resources. Cluster API resources are still shown.',
+            )}
+      </Alert>
+    );
+  }
+
+  const fallbackMessage = isCluster
+    ? t('Cluster API resources could not be loaded. Machine API resources are still shown.')
+    : t('Machine API resources could not be loaded. Cluster API resources are still shown.');
+  const message = (alert.error as { message?: string })?.message || fallbackMessage;
+
+  return (
+    <Alert
+      isInline
+      className="co-alert"
+      variant="danger"
+      title={
+        isCluster
+          ? t('Cluster API resources could not be loaded')
+          : t('Machine API resources could not be loaded')
+      }
+    >
+      {message}
+    </Alert>
+  );
+};
+
+/** @deprecated Use PartialMachineWatchAlertBanner with getCombinedMachineListState.alert */
+export const ClusterAPIWatchAlert: FC<{ error: unknown }> = ({ error }) => {
+  if (!error || isClusterAPINotInstalledError(error)) {
+    return null;
+  }
+  const alert: PartialMachineWatchAlert = {
+    failedAPI: 'cluster',
+    kind: isClusterAPIForbiddenError(error) ? 'forbidden' : 'error',
+    error,
   };
+  return <PartialMachineWatchAlertBanner alert={alert} />;
 };
 
 const tableColumnInfo = [
@@ -453,30 +511,30 @@ export const MachinePage: FC<MachinePageProps> = ({
     }
     return [...(mapMachines.data || []), ...(capiMachines.data || [])];
   }, [mapMachines.data, capiMachines.data, matchClusterAPI]);
-  const { loaded, loadError } = getMachinePageWatchState(
+  const { loaded, loadError, alert } = getMachinePageWatchState(
     matchClusterAPI,
     mapMachines,
     capiMachines,
   );
 
+  const machineGVK = referenceForModel(MachineModel);
+  const createNamespace = getMachineCreateNamespace(namespace);
   const createAccessReview = {
-    groupVersionKind: referenceForModel(MachineModel),
-    namespace: namespace || 'default',
+    groupVersionKind: machineGVK,
+    namespace: createNamespace,
   };
+  const createTo = `/k8s/ns/${createNamespace}/${machineGVK}/~new`;
 
   const { t } = useTranslation('public');
   return (
     <>
       <ListPageHeader title={showTitle ? t(MachineModel.labelPluralKey) : undefined}>
-        <ListPageCreate
-          createAccessReview={createAccessReview}
-          groupVersionKind={referenceForModel(MachineModel)}
-        >
+        <ListPageCreateLink createAccessReview={createAccessReview} to={createTo}>
           {t('Create Machine')}
-        </ListPageCreate>
+        </ListPageCreateLink>
       </ListPageHeader>
       <ListPageBody>
-        {matchClusterAPI === undefined && <ClusterAPIWatchAlert error={capiMachines.loadError} />}
+        {matchClusterAPI === undefined && <PartialMachineWatchAlertBanner alert={alert} />}
         <MachineList
           data={machines}
           loaded={loaded}

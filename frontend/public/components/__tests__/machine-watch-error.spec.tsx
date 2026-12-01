@@ -1,14 +1,17 @@
 import { screen } from '@testing-library/react';
 import { NoModelError } from '@console/dynamic-plugin-sdk/src/utils/k8s/hooks/k8s-watcher';
+import { ALL_NAMESPACES_KEY } from '@console/shared/src/constants/common';
 import { renderWithProviders } from '@console/shared/src/test-utils/unit-test-utils';
 import {
   ClusterAPIWatchAlert,
-  getClusterAPIWatchAlertKind,
   getClusterAPIWatchError,
-  getCombinedListLoadError,
+  getCombinedMachineListState,
+  getMachineCreateNamespace,
   getMachinePageWatchState,
   isClusterAPIForbiddenError,
   isClusterAPINotInstalledError,
+  MACHINE_API_DEFAULT_NAMESPACE,
+  PartialMachineWatchAlertBanner,
 } from '../machine';
 
 const httpError = (status: number, message = `HTTP ${status}`) =>
@@ -51,38 +54,69 @@ describe('Cluster API watch error helpers', () => {
     });
   });
 
-  describe('getCombinedListLoadError', () => {
-    it('prefers Machine API loadError', () => {
-      const mapErr = httpError(403, 'mapi forbidden');
-      expect(getCombinedListLoadError(mapErr, httpError(500), true)).toBe(mapErr);
+  describe('getMachineCreateNamespace', () => {
+    it('uses openshift-machine-api for All namespaces / empty', () => {
+      expect(getMachineCreateNamespace(undefined)).toBe(MACHINE_API_DEFAULT_NAMESPACE);
+      expect(getMachineCreateNamespace('')).toBe(MACHINE_API_DEFAULT_NAMESPACE);
+      expect(getMachineCreateNamespace(ALL_NAMESPACES_KEY)).toBe(MACHINE_API_DEFAULT_NAMESPACE);
     });
 
-    it('does not surface Cluster API errors when Machine API loaded successfully', () => {
-      expect(getCombinedListLoadError(undefined, httpError(403), true)).toBeUndefined();
-      expect(getCombinedListLoadError(undefined, httpError(500), true)).toBeUndefined();
-    });
-
-    it('still suppresses ignorable CAPI errors when Machine API has not loaded', () => {
-      expect(getCombinedListLoadError(undefined, httpError(403), false)).toBeUndefined();
-      expect(getCombinedListLoadError(undefined, httpError(404), false)).toBeUndefined();
-    });
-
-    it('returns non-ignorable CAPI errors only before Machine API has loaded', () => {
-      const err = httpError(500);
-      expect(getCombinedListLoadError(undefined, err, false)).toBe(err);
+    it('preserves an explicit namespace', () => {
+      expect(getMachineCreateNamespace('openshift-machine-api')).toBe('openshift-machine-api');
+      expect(getMachineCreateNamespace('my-project')).toBe('my-project');
     });
   });
 
-  describe('getClusterAPIWatchAlertKind', () => {
-    it('returns undefined for no error, not-installed, and 404', () => {
-      expect(getClusterAPIWatchAlertKind(undefined)).toBeUndefined();
-      expect(getClusterAPIWatchAlertKind(new NoModelError())).toBeUndefined();
-      expect(getClusterAPIWatchAlertKind(httpError(404))).toBeUndefined();
+  describe('getCombinedMachineListState', () => {
+    const pending = { loaded: false };
+    const ok = { loaded: true };
+    const forbidden = { loaded: false, loadError: httpError(403) };
+    const failed = { loaded: false, loadError: httpError(500, 'boom') };
+    const absent = { loaded: false, loadError: new NoModelError() };
+
+    it('keeps Machine API rows and warns when Cluster API is forbidden', () => {
+      expect(getCombinedMachineListState(ok, forbidden)).toEqual({
+        loaded: true,
+        loadError: undefined,
+        alert: { failedAPI: 'cluster', kind: 'forbidden', error: forbidden.loadError },
+      });
     });
 
-    it('returns forbidden for 403 and error for other failures', () => {
-      expect(getClusterAPIWatchAlertKind(httpError(403))).toBe('forbidden');
-      expect(getClusterAPIWatchAlertKind(httpError(500))).toBe('error');
+    it('keeps Cluster API rows and warns when Machine API is forbidden', () => {
+      expect(getCombinedMachineListState(forbidden, ok)).toEqual({
+        loaded: true,
+        loadError: undefined,
+        alert: { failedAPI: 'machine', kind: 'forbidden', error: forbidden.loadError },
+      });
+    });
+
+    it('does not wait on Machine API success when Cluster API already loaded', () => {
+      expect(getCombinedMachineListState(pending, ok)).toEqual({
+        loaded: true,
+        loadError: undefined,
+        alert: undefined,
+      });
+    });
+
+    it('stays silent when Cluster API is not installed', () => {
+      expect(getCombinedMachineListState(ok, absent)).toEqual({
+        loaded: true,
+        loadError: undefined,
+        alert: undefined,
+      });
+    });
+
+    it('uses a page-level error when neither API can supply data', () => {
+      expect(getCombinedMachineListState(forbidden, failed)).toEqual({
+        loaded: true,
+        loadError: forbidden.loadError,
+        alert: undefined,
+      });
+      expect(getCombinedMachineListState(forbidden, absent)).toEqual({
+        loaded: true,
+        loadError: forbidden.loadError,
+        alert: undefined,
+      });
     });
   });
 
@@ -101,7 +135,6 @@ describe('Cluster API watch error helpers', () => {
         loaded: true,
         loadError: forbidden.loadError,
       });
-      // Excluded Machine API pending/fail must not block or replace CAPI tab state
       expect(getMachinePageWatchState(true, failed, ok)).toEqual({
         loaded: true,
         loadError: undefined,
@@ -123,31 +156,30 @@ describe('Cluster API watch error helpers', () => {
       });
     });
 
-    it('uses combined Step 4 rules when matchClusterAPI is unset', () => {
-      expect(getMachinePageWatchState(undefined, ok, forbidden)).toEqual({
-        loaded: true,
-        loadError: undefined,
-      });
-      expect(getMachinePageWatchState(undefined, ok, failed)).toEqual({
-        loaded: true,
-        loadError: undefined,
-      });
+    it('uses symmetric combined rules when matchClusterAPI is unset', () => {
+      expect(getMachinePageWatchState(undefined, ok, forbidden).alert?.failedAPI).toBe('cluster');
+      expect(getMachinePageWatchState(undefined, forbidden, ok).alert?.failedAPI).toBe('machine');
       expect(getMachinePageWatchState(undefined, pending, ok)).toEqual({
-        loaded: false,
+        loaded: true,
         loadError: undefined,
+        alert: undefined,
       });
     });
   });
 });
 
-describe('ClusterAPIWatchAlert', () => {
+describe('partial watch alert banners', () => {
   it('renders nothing when Cluster API is not installed', () => {
     const { container } = renderWithProviders(<ClusterAPIWatchAlert error={new NoModelError()} />);
     expect(container).toBeEmptyDOMElement();
   });
 
   it('shows a warning when Cluster API list is forbidden', () => {
-    renderWithProviders(<ClusterAPIWatchAlert error={httpError(403)} />);
+    renderWithProviders(
+      <PartialMachineWatchAlertBanner
+        alert={{ failedAPI: 'cluster', kind: 'forbidden', error: httpError(403) }}
+      />,
+    );
     expect(screen.getByText('Cluster API resources could not be listed')).toBeVisible();
     expect(
       screen.getByText(
@@ -156,8 +188,26 @@ describe('ClusterAPIWatchAlert', () => {
     ).toBeVisible();
   });
 
+  it('shows a warning when Machine API list is forbidden', () => {
+    renderWithProviders(
+      <PartialMachineWatchAlertBanner
+        alert={{ failedAPI: 'machine', kind: 'forbidden', error: httpError(403) }}
+      />,
+    );
+    expect(screen.getByText('Machine API resources could not be listed')).toBeVisible();
+    expect(
+      screen.getByText(
+        'You do not have permission to list Machine API resources. Cluster API resources are still shown.',
+      ),
+    ).toBeVisible();
+  });
+
   it('shows a danger alert for other Cluster API failures', () => {
-    renderWithProviders(<ClusterAPIWatchAlert error={httpError(500, 'watch failed')} />);
+    renderWithProviders(
+      <PartialMachineWatchAlertBanner
+        alert={{ failedAPI: 'cluster', kind: 'error', error: httpError(500, 'watch failed') }}
+      />,
+    );
     expect(screen.getByText('Cluster API resources could not be loaded')).toBeVisible();
     expect(screen.getByText('watch failed')).toBeVisible();
   });

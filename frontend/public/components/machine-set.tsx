@@ -54,10 +54,15 @@ import { referenceFor, referenceForModel } from '../module/k8s';
 import { MachinesCell } from './control-plane-machine-set';
 import { ResourceEventStream } from './events';
 import { DetailsPage } from './factory/details';
-import ListPageCreate from './factory/ListPage/ListPageCreate';
+import { ListPageCreateLink } from './factory/ListPage/ListPageCreate';
 import ListPageHeader from './factory/ListPage/ListPageHeader';
 import { sortResourceByValue } from './factory/Table/sort';
-import { ClusterAPIWatchAlert, getCombinedListLoadError, MachinePage } from './machine';
+import {
+  getCombinedMachineListState,
+  getMachineCreateNamespace,
+  MachinePage,
+  PartialMachineWatchAlertBanner,
+} from './machine';
 import { ResourceSummary } from './utils/details-page';
 import { SectionHeading } from './utils/headings';
 import { navFactory } from './utils/horizontal-nav';
@@ -504,31 +509,26 @@ export const MachineSetPage: FC<MachineSetPageProps> = ({
     () => [...(mapMachineSets.data || []), ...(capiMachineSets.data || [])],
     [mapMachineSets.data, capiMachineSets.data],
   );
-  const loaded = mapMachineSets.loaded && (capiMachineSets.loaded || !!capiMachineSets.loadError);
-  const loadError = getCombinedListLoadError(
-    mapMachineSets.loadError,
-    capiMachineSets.loadError,
-    mapMachineSets.loaded,
-  );
+  const { loaded, loadError, alert } = getCombinedMachineListState(mapMachineSets, capiMachineSets);
 
+  const machineSetGVK = referenceForModel(MachineSetModel);
+  const createNamespace = getMachineCreateNamespace(namespace);
   const createAccessReview = {
-    groupVersionKind: referenceForModel(MachineSetModel),
-    namespace: namespace || 'default',
+    groupVersionKind: machineSetGVK,
+    namespace: createNamespace,
   };
+  const createTo = `/k8s/ns/${createNamespace}/${machineSetGVK}/~new`;
 
   const { t } = useTranslation('public');
   return (
     <>
       <ListPageHeader title={showTitle ? t('MachineSets') : undefined}>
-        <ListPageCreate
-          createAccessReview={createAccessReview}
-          groupVersionKind={referenceForModel(MachineSetModel)}
-        >
+        <ListPageCreateLink createAccessReview={createAccessReview} to={createTo}>
           {t('Create MachineSet')}
-        </ListPageCreate>
+        </ListPageCreateLink>
       </ListPageHeader>
       <ListPageBody>
-        <ClusterAPIWatchAlert error={capiMachineSets.loadError} />
+        <PartialMachineWatchAlertBanner alert={alert} />
         <MachineSetList
           data={machineSets}
           loaded={loaded}
