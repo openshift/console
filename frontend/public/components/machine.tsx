@@ -85,7 +85,7 @@ export const getClusterAPIWatchError = (err: unknown): unknown => {
   return err;
 };
 
-export type PartialMachineWatchAlertKind = 'forbidden' | 'error';
+type PartialMachineWatchAlertKind = 'forbidden' | 'error';
 
 export type PartialMachineWatchAlert = {
   /** Which API failed while the other still has usable data. */
