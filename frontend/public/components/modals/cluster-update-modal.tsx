@@ -3,6 +3,7 @@ import { useState, useCallback, useMemo, Fragment } from 'react';
 import {
   Alert,
   Button,
+  Checkbox,
   Content,
   ContentVariants,
   Form,
@@ -15,7 +16,7 @@ import {
 } from '@patternfly/react-core';
 import { RhUiAiInfoIcon } from '@patternfly/react-icons';
 import * as _ from 'lodash';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import type { OverlayComponent } from '@console/dynamic-plugin-sdk/src/app/modal-support/OverlayProvider';
 import { useK8sWatchResource } from '@console/internal/components/utils/k8s-watch-hook';
 import { UpdateWorkflowOLSButton } from '@console/shared/src/components/cluster-updates/explain-button';
@@ -54,7 +55,7 @@ enum UpgradeTypes {
   Partial = 'Partial',
 }
 
-const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
+export const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
   const { cancel, close, cv } = props;
   const [handlePromise, inProgress, errorMessage] = usePromiseHandler();
   const clusterUpgradeableFalse = !!getConditionUpgradeableFalse(cv);
@@ -71,12 +72,11 @@ const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
       ? currentMinorVersionPatchUpdate?.version
       : availableSortedUpdates[0]?.version) || '',
   );
-  const [machineConfigPools, machineConfigPoolsLoaded] = useK8sWatchResource<
-    MachineConfigPoolKind[]
-  >({
-    isList: true,
-    kind: referenceForModel(MachineConfigPoolModel),
-  });
+  const [machineConfigPools, machineConfigPoolsLoaded, machineConfigPoolsLoadError] =
+    useK8sWatchResource<MachineConfigPoolKind[]>({
+      isList: true,
+      kind: referenceForModel(MachineConfigPoolModel),
+    });
   const [error, setError] = useState('');
   // Computed once from the first watch result so later watch changes don't
   // affect user input.
@@ -87,6 +87,9 @@ const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
   );
   const [upgradeType, setUpgradeType] = useState<UpgradeTypes>(UpgradeTypes.Full);
   const [includeNotRecommended, setIncludeNotRecommended] = useState(false);
+  // Store the paused pool names that were acknowledged so a later watch change
+  // invalidates the acknowledgement if the paused set changes.
+  const [acknowledgedPausedPoolNames, setAcknowledgedPausedPoolNames] = useState('');
   const { t } = useTranslation('public');
   const isLightspeedAvailable = useFlag('LIGHTSPEED_PLUGIN');
 
@@ -96,6 +99,10 @@ const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
   };
   const handleUpgradeTypeChange = (value: typeof upgradeType) => {
     setUpgradeType(value);
+    // Acknowledgement only applies to Full + paused pools; clear when leaving Full.
+    if (value !== UpgradeTypes.Full) {
+      setAcknowledgedPausedPoolNames('');
+    }
   };
   const handleMCPSelectionChange = (event: FormEvent<HTMLInputElement>, checked: boolean) => {
     const checkedItems = [...machineConfigPoolsToPause];
@@ -104,10 +111,34 @@ const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
       : _.pull(checkedItems, event.currentTarget.id);
     setMachineConfigPoolsToPause(checkedItems);
   };
-  const pauseableMCPs = machineConfigPools
-    .filter((mcp) => !isMCPMaster(mcp))
-    .sort(sortMCPsByCreationTimestamp);
-  const pausedMCPs = pauseableMCPs.filter((mcp) => isMCPPaused(mcp));
+  const pauseableMCPs = useMemo(
+    () => machineConfigPools.filter((mcp) => !isMCPMaster(mcp)).sort(sortMCPsByCreationTimestamp),
+    [machineConfigPools],
+  );
+  const pausedMCPs = useMemo(
+    () => pauseableMCPs.filter((mcp) => isMCPPaused(mcp)),
+    [pauseableMCPs],
+  );
+  const pausedPoolNames = pausedMCPs.map((mcp) => mcp.metadata.name).join(', ');
+  // Clear acknowledgement whenever the paused set changes, including when it
+  // returns to a previously acknowledged set. Adjust during render instead of
+  // an effect to avoid cascading renders (React "adjusting state when a prop
+  // changes" pattern).
+  const [prevPausedPoolNames, setPrevPausedPoolNames] = useState(pausedPoolNames);
+  if (pausedPoolNames !== prevPausedPoolNames) {
+    setPrevPausedPoolNames(pausedPoolNames);
+    setAcknowledgedPausedPoolNames('');
+  }
+  const pausedPoolsAcknowledged =
+    acknowledgedPausedPoolNames !== '' && acknowledgedPausedPoolNames === pausedPoolNames;
+  const requiresPausedPoolsAcknowledgement =
+    upgradeType === UpgradeTypes.Full && pausedMCPs.length > 0;
+  const machineConfigPoolsLoadErrorMessage =
+    upgradeType === UpgradeTypes.Full && machineConfigPoolsLoadError
+      ? t(
+          'Unable to load MachineConfigPools, so the console cannot check for paused pools. Try reloading the page, or check that you have permission to list MachineConfigPools. To update only the control plane, select "Control plane only update".',
+        )
+      : '';
   const desiredRecommendedUpdate = useMemo(
     () => availableSortedUpdates.find((update) => update.version === desiredVersion),
     [availableSortedUpdates, desiredVersion],
@@ -122,6 +153,14 @@ const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
   const submit: FormEventHandler<HTMLFormElement> = useCallback(
     (e) => {
       e.preventDefault();
+      if (
+        upgradeType === UpgradeTypes.Full &&
+        (!machineConfigPoolsLoaded ||
+          !!machineConfigPoolsLoadError ||
+          (requiresPausedPoolsAcknowledgement && !pausedPoolsAcknowledged))
+      ) {
+        return;
+      }
       if (!desiredRecommendedUpdate && !desiredNotRecommendedUpdate) {
         setError(
           t(
@@ -172,7 +211,11 @@ const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
       t,
       desiredVersion,
       upgradeType,
+      machineConfigPoolsLoaded,
+      machineConfigPoolsLoadError,
+      requiresPausedPoolsAcknowledgement,
       pausedMCPs,
+      pausedPoolsAcknowledged,
       pauseableMCPs,
       machineConfigPoolsToPause,
       handlePromise,
@@ -280,9 +323,11 @@ const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
               <>
                 {t('Update options')}
                 <FieldLevelHelp>
-                  {t(
-                    'Full cluster update allows you to update all your Nodes, but takes longer. Control plane only update allows you to pause worker and custom pool Nodes to accommodate your maintenance schedule.',
-                  )}
+                  <Trans t={t} ns="public">
+                    <strong>Full cluster update</strong> updates all your nodes, but takes longer.{' '}
+                    <strong>Control plane only update</strong> lets you pause worker and custom pool
+                    nodes to fit your maintenance schedule.
+                  </Trans>
                 </FieldLevelHelp>
               </>
             }
@@ -296,7 +341,7 @@ const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
               id={UpgradeTypes.Full}
               value={UpgradeTypes.Full}
               description={t(
-                '{{master}}, {{worker}}, and custom pool {{resource}} are updated concurrently. This might take longer, so make sure to allocate enough time for maintenance.',
+                'Updates {{master}}, {{worker}}, and custom pool {{resource}} at the same time. This might take longer, so allocate enough time for maintenance.',
                 {
                   master: NodeTypeNames.Master,
                   worker: NodeTypeNames.Worker,
@@ -311,13 +356,29 @@ const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
                   <Alert
                     variant="warning"
                     isInline
-                    isPlain
-                    title={t(
-                      'The cluster will resume paused {{worker}} or custom pool {{resource}} updates. To update only the control plane, select "Control plane only update" below.',
-                      { worker: NodeTypeNames.Worker, resource: NodeModel.label },
-                    )}
+                    title={t('Paused MachineConfigPools will resume')}
                     data-test="update-cluster-modal-paused-nodes-warning"
-                  />
+                  >
+                    <Content component={ContentVariants.p}>
+                      <Trans t={t} ns="public">
+                        Updates resume for these paused MachineConfigPools: {{ pausedPoolNames }}.
+                        To update only the control plane, select{' '}
+                        <strong>Control plane only update</strong>.
+                      </Trans>
+                    </Content>
+                    <Checkbox
+                      className="pf-v6-u-mt-sm"
+                      id="update-cluster-modal-paused-pools-ack"
+                      data-test="update-cluster-modal-paused-pools-ack"
+                      isChecked={pausedPoolsAcknowledged}
+                      onChange={(_event, checked) =>
+                        setAcknowledgedPausedPoolNames(checked ? pausedPoolNames : '')
+                      }
+                      label={t(
+                        'I understand that a full cluster update resumes these paused MachineConfigPools.',
+                      )}
+                    />
+                  </Alert>
                 )
               }
               data-test="update-cluster-modal-full-update-radio"
@@ -330,7 +391,7 @@ const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
               id={UpgradeTypes.Partial}
               value={UpgradeTypes.Partial}
               description={t(
-                'Pause {{worker}} or custom pool {{resource}} updates to accommodate your maintenance schedule.',
+                'Pause {{worker}} or custom pool {{resource}} updates to fit your maintenance schedule.',
                 { worker: NodeTypeNames.Worker, resource: NodeModel.label },
               )}
               className="pf-v6-u-mb-md"
@@ -356,7 +417,7 @@ const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
               isInline
               title={
                 <>
-                  <Content component={ContentVariants.p}>{t('Update Prerequisites')}</Content>
+                  <Content component={ContentVariants.p}>{t('Update prerequisites')}</Content>
                   <Content component={ContentVariants.small}>
                     {t('Updating from {{currentVersion}} to {{desiredVersion}}', {
                       currentVersion,
@@ -392,7 +453,9 @@ const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
           </Alert>
         </Form>
       </ModalBody>
-      <ModalFooterWithAlerts errorMessage={errorMessage || error}>
+      <ModalFooterWithAlerts
+        errorMessage={errorMessage || error || machineConfigPoolsLoadErrorMessage}
+      >
         <Button
           type="submit"
           variant="primary"
@@ -402,7 +465,10 @@ const ClusterUpdateModal = (props: ClusterUpdateModalProps) => {
           id="confirm-action"
           isDisabled={
             !desiredVersion ||
-            (upgradeType === UpgradeTypes.Partial && machineConfigPoolsToPause.length === 0)
+            (upgradeType === UpgradeTypes.Full &&
+              (!machineConfigPoolsLoaded || !!machineConfigPoolsLoadError)) ||
+            (upgradeType === UpgradeTypes.Partial && machineConfigPoolsToPause.length === 0) ||
+            (requiresPausedPoolsAcknowledgement && !pausedPoolsAcknowledged)
           }
         >
           {t('Update cluster')}
