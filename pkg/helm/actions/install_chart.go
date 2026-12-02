@@ -13,7 +13,6 @@ import (
 	"github.com/openshift/console/pkg/helm/metrics"
 	"helm.sh/helm/v3/pkg/action"
 	"helm.sh/helm/v3/pkg/chart"
-	"helm.sh/helm/v3/pkg/chart/loader"
 	"helm.sh/helm/v3/pkg/release"
 	kv1 "k8s.io/api/core/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -42,19 +41,37 @@ var (
 	svBuildOpt        = `(?:\+` + svBuild + `)?`
 	chartVersionRegex = regexp.MustCompile(`-(` + svVersionCore + svPrereleaseOpt + svBuildOpt + `)\.(?:tgz|tar\.gz)$`)
 
-	dnsLabel  = `[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?`
-	hostPort  = dnsLabel + `(?:\.` + dnsLabel + `)*\.?(?::\d+)?`
-	ociURLRe  = regexp.MustCompile(`(?i)^oci://` + hostPort)
-	httpURLRe = regexp.MustCompile(`(?i)^https?://` + hostPort + `/.+\.(?:tar\.gz|tgz)$`)
+	dnsLabel    = `[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?`
+	hostName    = dnsLabel + `(?:\.` + dnsLabel + `)*\.?`
+	ipv6Literal = `\[[0-9A-Fa-f:.]+\]`
+	hostPort    = `(?:` + hostName + `|` + ipv6Literal + `)(?::\d+)?`
+	ociURLRe    = regexp.MustCompile(`(?i)^oci://` + hostPort)
+	httpURLRe   = regexp.MustCompile(`(?i)^https?://` + hostPort + `/.+\.(?:tar\.gz|tgz)$`)
 )
 
 // IsChartURLWellFormed reports whether a chart URL is syntactically well-formed:
 // an oci://<registry>/<path> reference or an http(s)://<host>/<path>.tgz|tar.gz
-// archive URL, using RFC-compliant hostname labels. It is a format check only;
-// SSRF policy (allowed schemes, non-internal hosts, non-private IPs) is enforced
-// separately by validateChartURL.
+// archive URL. The archive suffix is checked on the decoded path, so a query
+// string or fragment cannot satisfy it. Hosts may be DNS names or IPv4/IPv6
+// addresses, including private and cluster-local targets. Localhost and
+// loopback are well-formed here but are rejected elsewhere.
 func IsChartURLWellFormed(raw string) bool {
-	return ociURLRe.MatchString(raw) || httpURLRe.MatchString(raw)
+	return ociURLRe.MatchString(raw) || httpURLRe.MatchString(extractURL(raw))
+}
+
+// extractURL returns an http(s) URL with its query and fragment removed and
+// its path decoded.
+func extractURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	u.RawQuery = ""
+	u.Fragment = ""
+	u.ForceQuery = false
+	// Clearing RawPath causes the returned string to be decoded.
+	u.RawPath = ""
+	return u.String()
 }
 
 // chartVersionFromURL extracts the chart version from a chart URL.
@@ -143,11 +160,11 @@ func InstallChart(ns, name, url string, vals map[string]interface{}, conf *actio
 	chartLocation = url
 
 	cmd.ChartPathOptions.Version = chartInfo.Version
-	cp, err = cmd.ChartPathOptions.LocateChart(chartLocation, settings)
+	cp, err = locateChart(&cmd.ChartPathOptions, cmd.GetRegistryClient(), chartLocation)
 	if err != nil {
-		return nil, fmt.Errorf("error locating chart: %v", err)
+		return nil, fmt.Errorf("error locating chart: %w", err)
 	}
-	ch, err := loader.Load(cp)
+	ch, err := loadLocatedChart(cp)
 	if err != nil {
 		return nil, err
 	}
@@ -226,11 +243,11 @@ func InstallChartAsync(ns, name, url string, vals map[string]interface{}, conf *
 	cmd.ReleaseName = name
 	chartLocation = url
 	cmd.ChartPathOptions.Version = chartInfo.Version
-	cp, err = cmd.ChartPathOptions.LocateChart(chartLocation, settings)
+	cp, err = locateChart(&cmd.ChartPathOptions, cmd.GetRegistryClient(), chartLocation)
 	if err != nil {
-		return nil, fmt.Errorf("error locating chart: %v", err)
+		return nil, fmt.Errorf("error locating chart: %w", err)
 	}
-	ch, err := loader.Load(cp)
+	ch, err := loadLocatedChart(cp)
 	if err != nil {
 		return nil, err
 	}
@@ -295,11 +312,11 @@ func InstallChartFromURL(ns, name, url string, vals map[string]interface{}, conf
 	}
 	cmd.ChartPathOptions.Version = version
 
-	cp, err := cmd.ChartPathOptions.LocateChart(url, settings)
+	cp, err := locateChart(&cmd.ChartPathOptions, cmd.GetRegistryClient(), url)
 	if err != nil {
-		return nil, fmt.Errorf("error locating chart: %v", err)
+		return nil, fmt.Errorf("error locating chart: %w", err)
 	}
-	ch, err := loader.Load(cp)
+	ch, err := loadLocatedChart(cp)
 	if err != nil {
 		return nil, err
 	}

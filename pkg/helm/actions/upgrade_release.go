@@ -11,7 +11,6 @@ import (
 	"github.com/openshift/console/pkg/helm/metrics"
 	"helm.sh/helm/v3/pkg/action"
 	"helm.sh/helm/v3/pkg/chart"
-	"helm.sh/helm/v3/pkg/chart/loader"
 	"helm.sh/helm/v3/pkg/release"
 	kv1 "k8s.io/api/core/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -94,11 +93,11 @@ func UpgradeRelease(
 		}
 		chartLocation = chartUrl
 		client.ChartPathOptions.Version = chartInfo.Version
-		cp, err = client.ChartPathOptions.LocateChart(chartLocation, settings)
+		cp, err = locateChart(&client.ChartPathOptions, conf.RegistryClient, chartLocation)
 		if err != nil {
 			return nil, err
 		}
-		ch, err = loader.Load(cp)
+		ch, err = loadLocatedChart(cp)
 		if err != nil {
 			return nil, err
 		}
@@ -211,13 +210,14 @@ func UpgradeReleaseAsync(
 				}
 			}
 		}
+		registryClient := conf.RegistryClient
 		chartLocation = chartUrl
 		client.ChartPathOptions.Version = chartInfo.Version
-		cp, err = client.ChartPathOptions.LocateChart(chartLocation, settings)
+		cp, err = locateChart(&client.ChartPathOptions, registryClient, chartLocation)
 		if err != nil {
 			return nil, err
 		}
-		ch, err = loader.Load(cp)
+		ch, err = loadLocatedChart(cp)
 		if err != nil {
 			return nil, err
 		}
