@@ -1,6 +1,6 @@
 import type { FC, ReactNode, ComponentType } from 'react';
 import { useCallback } from 'react';
-import { Title } from '@patternfly/react-core';
+import { ActionListItem, Button, Title } from '@patternfly/react-core';
 import { css } from '@patternfly/react-styles';
 import * as _ from 'lodash';
 import { useTranslation } from 'react-i18next';
@@ -28,6 +28,27 @@ import { referenceForExtensionModel, referenceForModel } from '../../module/k8s'
 import { ManagedByOperatorLink } from './managed-by';
 import { ResourceIcon } from './resource-icon';
 
+const ActionButtons: FC<ActionButtonsProps> = ({ actionButtons }) => (
+  <>
+    {_.map(actionButtons, (actionButton, i) => {
+      if (!_.isEmpty(actionButton)) {
+        return (
+          <ActionListItem>
+            <Button
+              variant="primary"
+              onClick={actionButton.callback}
+              key={i}
+              data-test={actionButton.label}
+            >
+              {actionButton.label}
+            </Button>
+          </ActionListItem>
+        );
+      }
+    })}
+  </>
+);
+
 /**
  * A `PageHeading` which connects to a model and displays the resource name, status, and actions.
  */
@@ -37,6 +58,7 @@ export const ConnectedPageHeading = connectToModel(
     badge,
     breadcrumbs,
     breadcrumbsFor,
+    buttonActions,
     className,
     customActionMenu,
     getResourceStatus = (resource: K8sResourceKind): string =>
@@ -78,9 +100,10 @@ export const ConnectedPageHeading = connectToModel(
     const hasExtensionActions =
       resourceProviderExtensionsResolved && resourceProviderExtensions?.length > 0;
 
+    const hasButtonActions = !_.isEmpty(buttonActions);
     const showActions =
       !hideActions &&
-      (customActionMenu || hasExtensionActions) &&
+      (hasButtonActions || customActionMenu || hasExtensionActions) &&
       hasData &&
       !_.get(data, 'metadata.deletionTimestamp');
 
@@ -101,6 +124,10 @@ export const ConnectedPageHeading = connectToModel(
         />
       ) : (
         <>
+          {hasButtonActions && hasData && (
+            <ActionButtons actionButtons={buttonActions.map((a) => a(kindObj, data))} />
+          )}
+
           {hasData &&
             (_.isFunction(customActionMenu)
               ? customActionMenu(kindObj, data, extraResources)
@@ -187,8 +214,21 @@ export const SidebarSectionHeading: FC<SidebarSectionHeadingProps> = ({
   </Title>
 );
 
+/** A primary button rendered in the heading; `label` is also used as the `data-test` attribute. */
+interface ButtonAction {
+  callback: () => void;
+  label: string;
+}
+
+type ButtonActionCreator = (kindObj: K8sKind, obj: K8sResourceKind) => ButtonAction;
+
+interface ActionButtonsProps {
+  actionButtons: ButtonAction[];
+}
+
 export type ConnectedPageHeadingProps = Omit<PageHeadingProps, 'primaryAction'> & {
   breadcrumbsFor?: (obj: K8sResourceKind) => { name: string; path: string }[];
+  buttonActions?: ButtonActionCreator[];
   /** Renders a custom action menu if the `obj` prop is passed with `data` */
   customActionMenu?:
     | ReactNode
