@@ -14,7 +14,6 @@ import type {
   ConsoleDataViewColumn,
   GetDataViewRows,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { DASH } from '@console/shared/src/constants/ui';
 import { MachineAutoscalerModel } from '../models';
@@ -74,12 +73,10 @@ const getDataViewRows: GetDataViewRows<K8sResourceKind> = (data, columns) =>
       [tableColumnInfo[4].id]: {
         cell: _.get(obj, 'spec.maxReplicas') || DASH,
       },
-      [tableColumnInfo[5].id]: {
-        cell: <LazyActionMenu context={{ [machineAutoscalerReference]: obj }} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[5].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,

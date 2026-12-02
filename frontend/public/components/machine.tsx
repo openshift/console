@@ -15,7 +15,6 @@ import NodeIPList from '@console/app/src/components/nodes/NodeIPList';
 import { ListPageBody } from '@console/dynamic-plugin-sdk';
 import type { ConsoleDataViewColumn } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
 import { NoModelError } from '@console/dynamic-plugin-sdk/src/utils/k8s/hooks/k8s-watcher';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { Status } from '@console/shared/src/components/status/Status';
 import { ALL_NAMESPACES_KEY } from '@console/shared/src/constants/common';
@@ -286,12 +285,10 @@ const getDataViewRows = (
       [tableColumnInfo[6].id]: {
         cell: zone || DASH,
       },
-      [tableColumnInfo[7].id]: {
-        cell: <LazyActionMenu context={{ [kindRef]: obj }} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[7].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,

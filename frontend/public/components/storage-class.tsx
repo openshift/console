@@ -19,14 +19,13 @@ import type {
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
 import { StorageClassModel } from '@console/internal/models';
 import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
 import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
 import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { LoadingBox } from '@console/shared/src/components/loading/LoadingBox';
 import { DASH } from '@console/shared/src/constants/ui';
 import type { StorageClassResourceKind, K8sResourceKind } from '../module/k8s';
-import { referenceFor, referenceForModel } from '../module/k8s';
+import { referenceForModel } from '../module/k8s';
 import type { DetailsPageProps } from './factory/details';
 import { DetailsPage } from './factory/details';
 import { ListPage } from './factory/list-page';
@@ -68,7 +67,6 @@ const getDataViewRowsCreator: (
 ) => GetDataViewRows<StorageClassResourceKind> = (t, isKubevirtPluginActive) => (data, columns) =>
   data.map(({ obj }) => {
     const name = obj.metadata?.name || '';
-    const context = { [referenceFor(obj)]: obj };
 
     const rowCells = {
       [tableColumnInfo[0].id]: {
@@ -93,12 +91,10 @@ const getDataViewRowsCreator: (
       [tableColumnInfo[2].id]: {
         cell: obj.reclaimPolicy || DASH,
       },
-      [tableColumnInfo[3].id]: {
-        cell: <LazyActionMenu context={context} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[3].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,

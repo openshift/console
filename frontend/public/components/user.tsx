@@ -51,12 +51,10 @@ const getDataViewRows: GetDataViewRows<UserKind> = (data, columns) =>
       [tableColumnInfo[2].id]: {
         cell: _.map(user.identities, (identity: string) => <div key={identity}>{identity}</div>),
       },
-      [tableColumnInfo[3].id]: {
-        cell: <LazyActionMenu context={{ [referenceForModel(UserModel)]: user }} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[3].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,

@@ -30,7 +30,7 @@ import { ByteDataTypes } from '@console/shared/src/graph-helper/data-utils';
 import { usePrometheusGate } from '@console/shared/src/hooks/usePrometheusGate';
 import { BuildConfigModel, BuildModel } from '../models';
 import type { K8sResourceKindReference, K8sResourceKind, K8sModel } from '../module/k8s';
-import { referenceFor, referenceForModel } from '../module/k8s';
+import { referenceForModel } from '../module/k8s';
 import { getBuildNumber } from '../module/k8s/builds';
 import { BuildLogs } from './build-logs';
 import { BuildPipeline, BuildPipelineLogLink } from './build-pipeline';
@@ -353,8 +353,6 @@ const tableColumnInfo = [
 const getDataViewRows: GetDataViewRows<K8sResourceKind> = (data, columns) =>
   data.map(({ obj }) => {
     const { name, namespace } = obj.metadata;
-    const kindReference = referenceFor(obj);
-    const context = { [kindReference]: obj };
 
     const rowCells = {
       [tableColumnInfo[0].id]: {
@@ -372,12 +370,10 @@ const getDataViewRows: GetDataViewRows<K8sResourceKind> = (data, columns) =>
       [tableColumnInfo[4].id]: {
         cell: displayDurationInWords(obj.status?.startTimestamp, obj.status?.completionTimestamp),
       },
-      [tableColumnInfo[5].id]: {
-        cell: <LazyActionMenu context={context} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[5].id) return { id };
       const cell = rowCells[id]?.cell || '-';
       return {
         id,

@@ -31,7 +31,7 @@ import { ALL_NAMESPACES_KEY } from '@console/shared/src/constants/common';
 import { DASH } from '@console/shared/src/constants/ui';
 import { RoleModel, RoleBindingModel } from '../../models';
 import type { K8sKind, K8sModel, K8sResourceKind } from '../../module/k8s';
-import { referenceForModel, referenceFor } from '../../module/k8s';
+import { referenceForModel } from '../../module/k8s';
 import { DetailsForKind } from '../default-resource';
 import { DetailsPage } from '../factory/details';
 import { MultiListPage } from '../factory/list-page';
@@ -69,12 +69,10 @@ const getDataViewRows: GetDataViewRows<RoleKind> = (data, columns) =>
           i18next.t('public~All namespaces')
         ),
       },
-      [tableColumnInfo[2].id]: {
-        cell: <LazyActionMenu context={{ [referenceFor(role)]: role }} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[2].id) return { id };
       const cell = rowCells[id]?.cell || null;
       const props = rowCells[id]?.props || undefined;
       return {

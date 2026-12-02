@@ -395,12 +395,10 @@ const getDataViewRows = (
       [tableColumnInfo[5].id]: {
         cell: <MemoryCell obj={obj} />,
       },
-      [tableColumnInfo[6].id]: {
-        cell: <LazyActionMenu context={{ [kindRef]: obj }} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[6].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,

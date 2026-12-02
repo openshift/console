@@ -36,8 +36,6 @@ const tableColumnInfo = [{ id: 'name' }, { id: 'users' }, { id: 'created' }, { i
 const getDataViewRows: GetDataViewRows<GroupKind> = (data, columns) =>
   data.map(({ obj }) => {
     const { metadata } = obj;
-    const resourceKind = referenceForModel(GroupModel);
-    const context = { [resourceKind]: obj };
 
     const rowCells = {
       [tableColumnInfo[0].id]: {
@@ -55,12 +53,10 @@ const getDataViewRows: GetDataViewRows<GroupKind> = (data, columns) =>
       [tableColumnInfo[2].id]: {
         cell: <Timestamp timestamp={metadata.creationTimestamp} />,
       },
-      [tableColumnInfo[3].id]: {
-        cell: <LazyActionMenu context={context} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[3].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,

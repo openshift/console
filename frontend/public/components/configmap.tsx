@@ -9,7 +9,6 @@ import type {
   GetDataViewRows,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
 import { getGroupVersionKindForModel } from '@console/dynamic-plugin-sdk/src/utils/k8s/k8s-ref';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
 import { Timestamp } from '@console/shared/src/components/datetime/Timestamp';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { LoadingBox } from '@console/shared/src/components/loading/LoadingBox';
@@ -59,12 +58,10 @@ const getDataViewRows: GetDataViewRows<ConfigMapKind> = (data, columns) =>
       [tableColumnInfo[3].id]: {
         cell: <Timestamp timestamp={configMap.metadata.creationTimestamp} />,
       },
-      [tableColumnInfo[4].id]: {
-        cell: <LazyActionMenu context={{ [kind]: configMap }} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[4].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,

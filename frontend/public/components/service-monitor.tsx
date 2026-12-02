@@ -8,7 +8,6 @@ import type {
   ConsoleDataViewColumn,
   GetDataViewRows,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
 import { DASH } from '@console/shared/src/constants/ui';
 import { ServiceMonitorModel } from '../models';
 import type { K8sResourceKind } from '../module/k8s';
@@ -79,12 +78,10 @@ const getServiceMonitorDataViewRows: GetDataViewRows<K8sResourceKind> = (data, c
       [serviceMonitorTableColumnInfo[3].id]: {
         cell: namespaceSelectorLinks(obj),
       },
-      [serviceMonitorTableColumnInfo[4].id]: {
-        cell: <LazyActionMenu context={{ [referenceForModel(ServiceMonitorModel)]: obj }} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === serviceMonitorTableColumnInfo[4].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       const props = rowCells[id]?.props || undefined;
       return {

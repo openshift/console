@@ -359,12 +359,10 @@ const getDataViewRows: GetDataViewRows<MachineConfigPoolKind, Action[]> = (data,
       [tableColumnInfo[3].id]: {
         cell: <MachineConfigPoolUpdateStatus obj={obj} />,
       },
-      [tableColumnInfo[4].id]: {
-        cell: <LazyActionMenu context={{ [machineConfigPoolReference]: obj }} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[4].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,

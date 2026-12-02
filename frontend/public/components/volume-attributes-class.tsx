@@ -9,7 +9,6 @@ import type {
   GetDataViewRows,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
 import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
 import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
 import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
@@ -91,18 +90,10 @@ const getDataViewRows: GetDataViewRows<VolumeAttributesClassKind, undefined> = (
       [tableColumnInfo[2].id]: {
         cell: parameterCount || DASH,
       },
-      [tableColumnInfo[3].id]: {
-        cell: (
-          <LazyActionMenu
-            context={{
-              [referenceFor(obj)]: obj,
-            }}
-          />
-        ),
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[3].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,

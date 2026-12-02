@@ -13,7 +13,6 @@ import type {
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
 import { getGroupVersionKindForModel } from '@console/dynamic-plugin-sdk/src/utils/k8s/k8s-ref';
 import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
 import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
 import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import { Timestamp } from '@console/shared/src/components/datetime/Timestamp';
@@ -22,7 +21,7 @@ import { DASH } from '@console/shared/src/constants/ui';
 import { getPodsForResource } from '@console/shared/src/utils/resource-utils';
 import { CronJobModel } from '../models';
 import type { CronJobKind, K8sResourceCommon, K8sResourceKind, PodKind } from '../module/k8s';
-import { referenceForModel, referenceFor, podPhaseFilterReducer } from '../module/k8s';
+import { referenceForModel, podPhaseFilterReducer } from '../module/k8s';
 import { ResourceEventStream } from './events';
 import { DetailsPage } from './factory/details';
 import { ListPage, ListPageWrapper } from './factory/list-page';
@@ -84,8 +83,6 @@ const BooleanDisplay: FC<{ value?: boolean }> = ({ value }) => {
 const getDataViewRows: GetDataViewRows<CronJobKind> = (data, columns) =>
   data.map(({ obj: cronjob }) => {
     const { name, namespace } = cronjob.metadata;
-    const resourceKind = referenceFor(cronjob);
-    const context = { [resourceKind]: cronjob };
 
     const rowCells = {
       [tableColumnInfo[0].id]: {
@@ -112,12 +109,10 @@ const getDataViewRows: GetDataViewRows<CronJobKind> = (data, columns) =>
       [tableColumnInfo[5].id]: {
         cell: cronjob.spec?.startingDeadlineSeconds || DASH,
       },
-      [tableColumnInfo[6].id]: {
-        cell: <LazyActionMenu context={context} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[6].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,

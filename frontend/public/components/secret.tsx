@@ -16,7 +16,7 @@ import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { DASH } from '@console/shared/src/constants/ui';
 import { SecretModel } from '../models';
 import type { SecretKind, K8sModel, K8sResourceKind } from '../module/k8s';
-import { referenceFor, referenceForModel } from '../module/k8s';
+import { referenceForModel } from '../module/k8s';
 import { SecretData } from './configmap-and-secret-data';
 import { DetailsPage } from './factory/details';
 import { ListPage } from './factory/list-page';
@@ -46,8 +46,6 @@ const tableColumnInfo = [
 const getDataViewRows: GetDataViewRows<SecretKind> = (data, columns) =>
   data.map(({ obj }) => {
     const { name, namespace } = obj.metadata;
-    const resourceKind = referenceFor(obj);
-    const context = { [resourceKind]: obj };
 
     const rowCells = {
       [tableColumnInfo[0].id]: {
@@ -71,12 +69,10 @@ const getDataViewRows: GetDataViewRows<SecretKind> = (data, columns) =>
       [tableColumnInfo[4].id]: {
         cell: <Timestamp timestamp={obj.metadata.creationTimestamp || ''} />,
       },
-      [tableColumnInfo[5].id]: {
-        cell: <LazyActionMenu context={context} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[5].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,

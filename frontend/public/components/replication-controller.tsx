@@ -20,7 +20,6 @@ import type {
 import { selectorToString } from '@console/dynamic-plugin-sdk/src/utils/k8s';
 import { getGroupVersionKindForModel } from '@console/dynamic-plugin-sdk/src/utils/k8s/k8s-ref';
 import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
 import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
 import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import { Timestamp } from '@console/shared/src/components/datetime/Timestamp';
@@ -177,7 +176,6 @@ const getDataViewRows: GetDataViewRows<ReplicationControllerKind> = (data, colum
   data.map(({ obj }) => {
     const { name, namespace } = obj.metadata;
     const phase = obj?.metadata?.annotations?.['openshift.io/deployment.phase'];
-    const context = { [referenceForModel(ReplicationControllerModel)]: obj };
 
     const rowCells: { [columnId: string]: Omit<ConsoleDataViewCell, 'id'> } = {
       [tableColumnInfo[0].id]: {
@@ -207,12 +205,10 @@ const getDataViewRows: GetDataViewRows<ReplicationControllerKind> = (data, colum
       [tableColumnInfo[6].id]: {
         cell: <Timestamp timestamp={obj.metadata.creationTimestamp} />,
       },
-      [tableColumnInfo[7].id]: {
-        cell: <LazyActionMenu context={context} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[7].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,

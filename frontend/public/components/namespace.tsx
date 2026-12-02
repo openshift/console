@@ -366,12 +366,10 @@ const getNamespaceDataViewRows = (
       [namespaceColumnInfo[8].id]: {
         cell: <LabelList kind="Namespace" labels={labels} />,
       },
-      [namespaceColumnInfo[9].id]: {
-        cell: <LazyActionMenu context={{ [referenceForModel(NamespaceModel)]: ns }} />,
-      },
     };
 
     return tableColumns.map(({ id }) => {
+      if (id === namespaceColumnInfo[9].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,
@@ -662,12 +660,10 @@ const getProjectDataViewRows = (
       [projectColumnInfo[8].id]: {
         cell: <LabelList labels={labels} kind="Project" />,
       },
-      [projectColumnInfo[9].id]: {
-        cell: <LazyActionMenu context={{ [referenceForModel(ProjectModel)]: project }} />,
-      },
     };
 
     return tableColumns.map(({ id }) => {
+      if (id === projectColumnInfo[9].id) return { id };
       const cell = rowCells[id]?.cell !== undefined ? rowCells[id]?.cell : DASH;
       return {
         id,

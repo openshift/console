@@ -297,14 +297,10 @@ const getDataViewRows: GetDataViewRows<CustomResourceDefinitionKind> = (data, co
       [tableColumnInfo[4].id]: {
         cell: <Established crd={obj} />,
       },
-      [tableColumnInfo[5].id]: {
-        cell: (
-          <LazyActionMenu context={{ [referenceForModel(CustomResourceDefinitionModel)]: obj }} />
-        ),
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[5].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,
