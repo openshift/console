@@ -90,6 +90,7 @@
       "volumeSnapshotPage": "src/components/volume-snapshot/volume-snapshot.tsx",
       "volumeSnapshotContent": "src/components/volume-snapshot/volume-snapshot-content.tsx",
       "volumeSnapshotContentDetails": "src/components/volume-snapshot/volume-snapshot-content-details.tsx",
+      "capiMachinePages": "src/components/capi-machines/capi-machine-pages.tsx",
       "ConsoleOperatorConfig": "src/components/console-operator/ConsoleOperatorConfig.tsx",
       "ConsolePluginsListPage": "src/components/console-operator/ConsolePluginsTable.tsx",
       "UserPreferencePage": "src/components/user-preferences/UserPreferencePage.tsx",

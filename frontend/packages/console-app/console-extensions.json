@@ -209,6 +209,50 @@
     }
   },
   {
+    "type": "console.page/resource/list",
+    "properties": {
+      "model": {
+        "group": "cluster.x-k8s.io",
+        "version": "v1beta2",
+        "kind": "Machine"
+      },
+      "component": { "$codeRef": "capiMachinePages.MachineListPage" }
+    }
+  },
+  {
+    "type": "console.page/resource/details",
+    "properties": {
+      "model": {
+        "group": "cluster.x-k8s.io",
+        "version": "v1beta2",
+        "kind": "Machine"
+      },
+      "component": { "$codeRef": "capiMachinePages.MachineDetailsPage" }
+    }
+  },
+  {
+    "type": "console.page/resource/list",
+    "properties": {
+      "model": {
+        "group": "cluster.x-k8s.io",
+        "version": "v1beta2",
+        "kind": "MachineSet"
+      },
+      "component": { "$codeRef": "capiMachinePages.MachineSetListPage" }
+    }
+  },
+  {
+    "type": "console.page/resource/details",
+    "properties": {
+      "model": {
+        "group": "cluster.x-k8s.io",
+        "version": "v1beta2",
+        "kind": "MachineSet"
+      },
+      "component": { "$codeRef": "capiMachinePages.MachineSetDetailsPage" }
+    }
+  },
+  {
     "type": "console.tab/horizontalNav",
     "properties": {
       "model": {
@@ -1530,7 +1574,7 @@
       "id": "machines",
       "insertAfter": "nodes",
       "name": "%console-app~Machines%",
-      "href": "/k8s/ns/openshift-machine-api/machine.openshift.io~v1beta1~Machine"
+      "href": "/k8s/all-namespaces/machine.openshift.io~v1beta1~Machine"
     },
     "flags": { "required": ["CLUSTER_API"] }
   },
@@ -1589,7 +1633,7 @@
       "id": "machinesets",
       "insertAfter": "controlplanemachinesets",
       "name": "%console-app~MachineSets%",
-      "href": "/k8s/ns/openshift-machine-api/machine.openshift.io~v1beta1~MachineSet"
+      "href": "/k8s/all-namespaces/machine.openshift.io~v1beta1~MachineSet"
     },
     "flags": { "required": ["CLUSTER_API"] }
   },
