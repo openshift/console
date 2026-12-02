@@ -9,13 +9,11 @@ import type {
   GetDataViewRows,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
 import { getGroupVersionKindForModel } from '@console/dynamic-plugin-sdk/src/utils/k8s/k8s-ref';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import { Timestamp } from '@console/shared/src/components/datetime/Timestamp';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { DASH } from '@console/shared/src/constants/ui';
 import { SecretModel } from '../models';
-import type { SecretKind, K8sModel, K8sResourceKind } from '../module/k8s';
+import type { SecretKind, K8sModel } from '../module/k8s';
 import { referenceForModel } from '../module/k8s';
 import { SecretData } from './configmap-and-secret-data';
 import { DetailsPage } from './factory/details';
@@ -260,9 +258,6 @@ const SecretsDetailsPage: FC<SecretDetailsPageProps> = (props) => {
       {...props}
       kind={kindObj.kind}
       buttonActions={actionButtons}
-      customActionMenu={(_kindModel: K8sModel, obj: K8sResourceKind) => (
-        <LazyActionMenu context={{ [kindRef]: obj }} variant={ActionMenuVariant.DROPDOWN} />
-      )}
       pages={[navFactory.details(SecretDetails), navFactory.editYaml()]}
     />
   );

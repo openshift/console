@@ -10,14 +10,12 @@ import type {
   GetDataViewRows,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
 import { k8sPatchResource } from '@console/dynamic-plugin-sdk/src/utils/k8s';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import { Timestamp } from '@console/shared/src/components/datetime/Timestamp';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { DASH } from '@console/shared/src/constants/ui';
 import { useWarningModal } from '@console/shared/src/hooks/useWarningModal';
 import { GroupModel, UserModel } from '../models';
-import type { GroupKind, K8sResourceKind } from '../module/k8s';
+import type { GroupKind } from '../module/k8s';
 import { referenceForModel } from '../module/k8s';
 import { DetailsPage } from './factory/details';
 import { ListPage } from './factory/list-page';
@@ -226,12 +224,6 @@ export const GroupDetailsPage: FC = (props) => (
   <DetailsPage
     {...props}
     kind={referenceForModel(GroupModel)}
-    customActionMenu={(_kindObj, data: K8sResourceKind) => (
-      <LazyActionMenu
-        context={{ [referenceForModel(GroupModel)]: data }}
-        variant={ActionMenuVariant.DROPDOWN}
-      />
-    )}
     pages={[
       navFactory.details(GroupDetails),
       navFactory.editYaml(),

@@ -10,8 +10,6 @@ import type { Page } from '@console/internal/components/utils';
 import { useAccessReview } from '@console/internal/components/utils';
 import { ProjectModel, RoleBindingModel } from '@console/internal/models';
 import { referenceForModel } from '@console/internal/module/k8s';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import { DocumentTitle } from '@console/shared/src/components/document-title/DocumentTitle';
 import { ALL_NAMESPACES_KEY } from '@console/shared/src/constants/common';
 import NamespacedPage, { NamespacedPageVariants } from '../../NamespacedPage';
@@ -42,13 +40,6 @@ const ProjectDetails = (props) => {
       ]}
       name={activeNamespace}
       kind={referenceForModel(ProjectModel)}
-      customActionMenu={(k8sObj, obj) => (
-        <LazyActionMenu
-          context={{ [referenceForModel(ProjectModel)]: obj }}
-          variant={ActionMenuVariant.DROPDOWN}
-          label={t('Actions')}
-        />
-      )}
       kindObj={ProjectModel}
       customData={{ activeNamespace, hideHeading: true }}
       pages={pages}

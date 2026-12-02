@@ -15,13 +15,11 @@ import type {
   ConsoleDataViewColumn,
   GetDataViewRows,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { DASH } from '@console/shared/src/constants/ui';
 import { useCanEditIdentityProviders, useOAuthData } from '@console/shared/src/hooks/oauth';
 import { OAuthModel, UserModel } from '../models';
-import type { K8sModel, UserKind } from '../module/k8s';
+import type { UserKind } from '../module/k8s';
 import { referenceForModel } from '../module/k8s';
 import { DetailsPage } from './factory/details';
 import { ListPage } from './factory/list-page';
@@ -224,12 +222,6 @@ export const UserDetailsPage: FC = (props) => (
   <DetailsPage
     {...props}
     kind={referenceForModel(UserModel)}
-    customActionMenu={(k8sObj: K8sModel, obj: UserKind) => (
-      <LazyActionMenu
-        context={{ [referenceForModel(UserModel)]: obj }}
-        variant={ActionMenuVariant.DROPDOWN}
-      />
-    )}
     pages={[
       navFactory.details(UserDetails),
       navFactory.editYaml(),

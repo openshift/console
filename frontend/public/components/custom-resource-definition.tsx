@@ -30,13 +30,11 @@ import type { ResourceListPage } from '@console/dynamic-plugin-sdk/src/extension
 import { isResourceListPage } from '@console/dynamic-plugin-sdk/src/extensions/pages';
 import { getGroupVersionKindForModel } from '@console/dynamic-plugin-sdk/src/utils/k8s/k8s-ref';
 import { useExtensions } from '@console/plugin-sdk/src/api/useExtensions';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { GreenCheckCircleIcon } from '@console/shared/src/components/status/icons';
 import { DASH } from '@console/shared/src/constants/ui';
 import { CustomResourceDefinitionModel } from '../models';
-import type { CRDVersion, CustomResourceDefinitionKind, K8sModel } from '../module/k8s';
+import type { CRDVersion, CustomResourceDefinitionKind } from '../module/k8s';
 import {
   apiVersionCompare,
   getLatestVersionForCRD,
@@ -346,12 +344,6 @@ export const CustomResourceDefinitionsDetailsPage: FC = (props) => (
   <DetailsPage
     {...props}
     kind={referenceForModel(CustomResourceDefinitionModel)}
-    customActionMenu={(k8sObj: K8sModel, obj: CustomResourceDefinitionKind) => (
-      <LazyActionMenu
-        context={{ [referenceForModel(CustomResourceDefinitionModel)]: obj }}
-        variant={ActionMenuVariant.DROPDOWN}
-      />
-    )}
     pages={[
       navFactory.details(Details),
       navFactory.editYaml(),

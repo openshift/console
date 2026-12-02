@@ -35,8 +35,6 @@ import type {
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
 import { getGroupVersionKindForModel } from '@console/dynamic-plugin-sdk/src/utils/k8s/k8s-ref';
 import { useK8sWatchResource } from '@console/internal/components/utils/k8s-watch-hook';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import { Timestamp } from '@console/shared/src/components/datetime/Timestamp';
 import { DocumentTitle } from '@console/shared/src/components/document-title/DocumentTitle';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
@@ -71,7 +69,7 @@ import {
   SecretModel,
   ServiceAccountModel,
 } from '../models';
-import type { K8sModel, K8sResourceKind } from '../module/k8s';
+import type { K8sResourceKind } from '../module/k8s';
 import { referenceForModel } from '../module/k8s';
 import { flagPending } from '../reducers/features';
 import {
@@ -1107,12 +1105,6 @@ export const NamespacesDetailsPage: FC = (props) => (
   <DetailsPage
     {...props}
     kind={referenceForModel(NamespaceModel)}
-    customActionMenu={(_k8sObj: K8sModel, obj: K8sResourceKind) => (
-      <LazyActionMenu
-        context={{ [referenceForModel(NamespaceModel)]: obj }}
-        variant={ActionMenuVariant.DROPDOWN}
-      />
-    )}
     pages={[
       navFactory.details(NamespaceDetails),
       navFactory.editYaml(),
@@ -1125,12 +1117,6 @@ export const ProjectsDetailsPage: FC = (props) => (
   <DetailsPage
     {...props}
     kind={referenceForModel(ProjectModel)}
-    customActionMenu={(_k8sObj: K8sModel, obj: K8sResourceKind) => (
-      <LazyActionMenu
-        context={{ [referenceForModel(ProjectModel)]: obj }}
-        variant={ActionMenuVariant.DROPDOWN}
-      />
-    )}
     pages={[
       {
         href: '',

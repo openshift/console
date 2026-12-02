@@ -19,8 +19,6 @@ import type {
   GetDataViewRows,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
 import { getGroupVersionKindForModel } from '@console/dynamic-plugin-sdk/src/utils/k8s/k8s-ref';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import Dashboard from '@console/shared/src/components/dashboard/Dashboard';
 import { Timestamp } from '@console/shared/src/components/datetime/Timestamp';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
@@ -29,8 +27,7 @@ import { ONE_HOUR, ONE_MINUTE } from '@console/shared/src/constants/time';
 import { ByteDataTypes } from '@console/shared/src/graph-helper/data-utils';
 import { usePrometheusGate } from '@console/shared/src/hooks/usePrometheusGate';
 import { BuildConfigModel, BuildModel } from '../models';
-import type { K8sResourceKindReference, K8sResourceKind, K8sModel } from '../module/k8s';
-import { referenceForModel } from '../module/k8s';
+import type { K8sResourceKindReference, K8sResourceKind } from '../module/k8s';
 import { getBuildNumber } from '../module/k8s/builds';
 import { BuildLogs } from './build-logs';
 import { BuildPipeline, BuildPipelineLogLink } from './build-pipeline';
@@ -323,11 +320,6 @@ export const BuildsDetailsPage: FC = (props) => {
     <DetailsPage
       {...props}
       kind={BuildsReference}
-      customActionMenu={(kindObj: K8sModel, obj: K8sResourceKind) => {
-        const reference = referenceForModel(kindObj);
-        const context = { [reference]: obj };
-        return <LazyActionMenu context={context} variant={ActionMenuVariant.DROPDOWN} />;
-      }}
       pages={[
         navFactory.details(BuildsDetails),
         ...(prometheusIsAvailable ? [navFactory.metrics(BuildMetrics)] : []),

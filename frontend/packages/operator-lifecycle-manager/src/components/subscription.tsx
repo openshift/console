@@ -24,7 +24,6 @@ import { ConsoleDataView } from '@console/app/src/components/data-view/ConsoleDa
 import { ResourceStatus, StatusIconAndText, useAccessReview } from '@console/dynamic-plugin-sdk';
 import { useOverlay } from '@console/dynamic-plugin-sdk/src/app/modal-support/useOverlay';
 import type { GetDataViewRows } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
-import type { K8sResourceKind } from '@console/dynamic-plugin-sdk/src/lib-core';
 import { getGroupVersionKindForModel } from '@console/dynamic-plugin-sdk/src/lib-core';
 import { Conditions } from '@console/internal/components/conditions';
 import { DetailsPage, MultiListPage } from '@console/internal/components/factory';
@@ -37,10 +36,8 @@ import {
   ResourceSummary,
   SectionHeading,
 } from '@console/internal/components/utils';
-import type { K8sKind, K8sModel, K8sResourceCommon } from '@console/internal/module/k8s';
-import { k8sUpdate, referenceFor, referenceForModel } from '@console/internal/module/k8s';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
+import type { K8sKind, K8sResourceCommon } from '@console/internal/module/k8s';
+import { k8sUpdate, referenceForModel } from '@console/internal/module/k8s';
 import { DescriptionListTermHelp } from '@console/shared/src/components/description-list/DescriptionListTermHelp';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import PaneBodyGroup from '@console/shared/src/components/layout/PaneBodyGroup';
@@ -748,16 +745,6 @@ export const SubscriptionDetailsPage: FC<SubscriptionDetailsPageProps> = (props)
           prop: 'subscriptions',
         },
       ]}
-      customActionMenu={(kindObj: K8sModel, obj: K8sResourceKind) =>
-        obj ? (
-          <LazyActionMenu
-            context={{
-              [referenceFor(obj)]: obj,
-            }}
-            variant={ActionMenuVariant.DROPDOWN}
-          />
-        ) : null
-      }
     />
   );
 };

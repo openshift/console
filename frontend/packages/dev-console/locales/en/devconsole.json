@@ -47,7 +47,6 @@
   "A unique name given to the component that will be used to name associated resources.": "A unique name given to the component that will be used to name associated resources.",
   "Access odo CLI": "Access odo CLI",
   "Access permissions needed": "Access permissions needed",
-  "Actions": "Actions",
   "Add": "Add",
   "Add {{addHealthCheckProbe}}": "Add {{addHealthCheckProbe}}",
   "Add access": "Add access",
