@@ -8,28 +8,11 @@ import type { AccessReviewResourceAttributes, K8sResourceCommon } from './consol
 export type ActionProvider = Extension<
   'console.action/provider',
   {
-    /** The context ID helps to narrow the scope of contributed actions to a particular area of
-     * the application.
-     *
-     * A resource detail page or list row menu uses the resource's group, version and kind
-     * reference as its context ID, formatted `group~version~Kind`, with `core` standing in for
-     * the core group. For example `apps~v1~Deployment` or `core~v1~Pod`. Registering against
-     * one of these adds actions to that resource's menu alongside the actions Console itself
-     * contributes.
-     *
-     * Prefer `console.action/resource-provider` for a resource, which takes the model instead of
-     * a reference string. Console's default list and details pages, which serve any resource
-     * without a dedicated page, build their menu from extensions only once a
-     * `console.action/resource-provider` is registered for the model; until then they render a
-     * built-in menu that no `console.action/provider` or `console.action/filter` can reach.
-     *
-     * The remaining context IDs name an area of the UI. Those currently in use are:
-     * - `topology-actions`
-     * - `topology-context-actions`
-     * - `helm-actions`
-     * - `operator-actions`
-     * - `operand-actions`
-     * - `event-source-actions`
+    /** Narrows the scope of contributed actions to a particular area of the application.
+     * A resource's kebab and Actions menus use its `group~version~Kind` reference, with `core`
+     * standing in for the core group, e.g. `apps~v1~Deployment` or `core~v1~Pod`; prefer
+     * `console.action/resource-provider` to target a resource by its model. Other context IDs
+     * name an area of the UI, e.g. `topology-actions` or `helm-actions`.
      */
     contextId: string;
     /** A react hook which returns actions for the given scope.
