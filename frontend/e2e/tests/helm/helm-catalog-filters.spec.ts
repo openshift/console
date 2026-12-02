@@ -85,26 +85,35 @@ test.describe('Helm Catalog Filters and Certification', { tag: ['@helm', '@regre
       await expect(helmPage.getChartTiles().first()).toBeVisible({ timeout: 30_000 });
     });
 
-    await test.step('Check for providerType filter group', async () => {
-      const filterGroup = helmPage.getCatalogFilterGroup('providerType');
-      const filterVisible = await filterGroup.isVisible();
+    await test.step('Check for Source filter group with Partner label', async () => {
+      const sourceHeading = page.getByText('Source', { exact: true });
+      const hasSourceFilter = await sourceHeading.isVisible();
       test.skip(
-        !filterVisible,
-        'providerType filter not available — no chart repos with providerType annotations on this cluster',
+        !hasSourceFilter,
+        'Source filter group not available — no chart repos with providerType annotations on this cluster',
       );
+      const partnerLabel = page.getByText('Partner', { exact: false });
+      const hasPartnerCharts = await partnerLabel.isVisible();
+      test.skip(!hasPartnerCharts, 'No Partner charts available on this cluster');
     });
 
-    await test.step('Verify filter options exist (HR-06-TC08)', async () => {
-      const filterGroup = helmPage.getCatalogFilterGroup('providerType');
-      await expect(filterGroup).toBeVisible();
+    await test.step('Verify providerType filter group renders correctly (HR-06-TC08)', async () => {
+      await expect(helmPage.getCatalogFilterGroup('providerType')).toBeVisible();
     });
 
-    await test.step('Apply Partner filter and verify results (HR-06-TC09)', async () => {
+    await test.step('Apply Partner filter and verify only partner charts shown (HR-06-TC09)', async () => {
       const partnerFilter = helmPage.getCatalogFilterItem('providerType', 'partner');
-      const partnerVisible = await partnerFilter.isVisible();
-      test.skip(!partnerVisible, 'Partner filter option not available on this cluster');
+      await expect(partnerFilter).toBeVisible({ timeout: 10_000 });
       await partnerFilter.click();
       await expect(helmPage.getChartTiles().first()).toBeVisible({ timeout: 30_000 });
+
+      const tiles = helmPage.getChartTiles();
+      const tileCount = await tiles.count();
+      expect(tileCount).toBeGreaterThan(0);
+
+      for (let i = 0; i < tileCount; i++) {
+        await expect(tiles.nth(i).locator('img[alt="Certified"]')).toBeVisible();
+      }
     });
   });
 
@@ -119,20 +128,27 @@ test.describe('Helm Catalog Filters and Certification', { tag: ['@helm', '@regre
 
     const helmPage = new HelmPage(page);
 
-    await test.step('Navigate to Helm Charts catalog', async () => {
+    await test.step('Navigate to Helm Charts catalog and filter by Partner', async () => {
       await helmPage.navigateToCatalog(ns);
       await helmPage.selectHelmChartsType();
       await expect(helmPage.getChartTiles().first()).toBeVisible({ timeout: 30_000 });
+
+      const partnerLabel = page.getByText('Partner', { exact: false });
+      const hasPartnerCharts = await partnerLabel.isVisible();
+      test.skip(
+        !hasPartnerCharts,
+        'No partner charts available — no chart repos with providerType annotations on this cluster',
+      );
+
+      const partnerFilter = helmPage.getCatalogFilterItem('providerType', 'partner');
+      await expect(partnerFilter).toBeVisible({ timeout: 10_000 });
+      await partnerFilter.click();
+      await expect(helmPage.getChartTiles().first()).toBeVisible({ timeout: 30_000 });
     });
 
-    await test.step('Check for certified badge on catalog tiles (HR-06-TC10)', async () => {
+    await test.step('Verify certified badge on partner chart tiles (HR-06-TC10)', async () => {
       const certifiedBadge = helmPage.getCertifiedBadge();
-      const badgeVisible = await certifiedBadge.first().isVisible();
-      test.skip(
-        !badgeVisible,
-        'No certified charts available — no partner chart repos with providerType annotations on this cluster',
-      );
-      await expect(certifiedBadge.first()).toBeVisible();
+      await expect(certifiedBadge.first()).toBeVisible({ timeout: 10_000 });
     });
 
     await test.step('Click certified chart and verify badge in side panel (HR-06-TC11)', async () => {
