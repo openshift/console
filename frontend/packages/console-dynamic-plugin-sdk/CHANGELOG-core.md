@@ -14,8 +14,6 @@ compatibility table in [Console dynamic plugins README](./README.md).
 
 > Initial release for OCP Console 5.1.
 
-- Add `react-dom` and `react/jsx-runtime` as Console provided shared modules ([CONSOLE-5571],
-  [#17462])
 - Provide `meta/shared-modules.json` containing shared modules and their supported versions
   ([CONSOLE-5065], [#17439])
 - Added an optional `prometheus` code reference to the `console.dashboards/overview/inventory/item`
