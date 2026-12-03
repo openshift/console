@@ -335,7 +335,7 @@ export const PodDetailsList: FC<PodDetailsListProps> = ({ pod }) => {
       </DetailsItem>
       {primaryUDNPodIPs && (
         <DetailsItem
-          label={primaryUDNPodIPs.length > 1 ? t('Primary UDN IPs') : t('Primary UDN IP')}
+          label={t('Primary UDN IP', { count: primaryUDNPodIPs.length })}
           description={t(
             'This pod\'s IP on its namespace\'s primary user-defined network. "Pod IP" above is the cluster default network address, used only for kubelet health checks.',
           )}
