@@ -14,21 +14,16 @@ import { useTranslation } from 'react-i18next';
 import { ConsoleDataView } from '@console/app/src/components/data-view/ConsoleDataView';
 import { PodDisruptionBudgetField } from '@console/app/src/components/pdb/PodDisruptionBudgetField';
 import type { GetDataViewRows } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
-import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { ExternalLink } from '@console/shared/src/components/links/ExternalLink';
 import PodRingSet from '@console/shared/src/components/pod/PodRingSet';
 import { Status } from '@console/shared/src/components/status/Status';
 import { DeploymentConfigModel } from '../models';
 import type {
-  K8sKind,
   K8sResourceKind,
   K8sResourceKindReference,
   DeploymentConfigKind,
 } from '../module/k8s';
-import { referenceForModel } from '../module/k8s';
 import { Conditions } from './conditions';
 import { ResourceEventStream } from './events';
 import { DetailsPage } from './factory/details';
@@ -254,33 +249,14 @@ const pages = [
   navFactory.events(ResourceEventStream),
 ];
 
-const DetailsActionMenu: FC<DetailsActionMenuProps> = ({ kindObj, obj }) => {
-  const resourceKind = referenceForModel(kindObj);
-  const context = { [resourceKind]: obj };
-
-  return (
-    <ActionServiceProvider context={context}>
-      {({ actions, options, loaded }) =>
-        loaded && (
-          <ActionMenu actions={actions} options={options} variant={ActionMenuVariant.DROPDOWN} />
-        )
-      }
-    </ActionServiceProvider>
-  );
-};
-
-export const DeploymentConfigsDetailsPage: FC = (props) => {
-  const customActionMenu = (kindObj, obj) => <DetailsActionMenu kindObj={kindObj} obj={obj} />;
-  return (
-    <DetailsPage
-      {...props}
-      kind={DeploymentConfigsReference}
-      customActionMenu={customActionMenu}
-      pages={pages}
-      helpAlert={<DeploymentConfigDeprecationAlert />}
-    />
-  );
-};
+export const DeploymentConfigsDetailsPage: FC = (props) => (
+  <DetailsPage
+    {...props}
+    kind={DeploymentConfigsReference}
+    pages={pages}
+    helpAlert={<DeploymentConfigDeprecationAlert />}
+  />
+);
 DeploymentConfigsDetailsPage.displayName = 'DeploymentConfigsDetailsPage';
 
 const DeploymentConfigTableHeader = () => WorkloadTableHeader();
@@ -330,11 +306,6 @@ type DeploymentConfigsListProps = {
   data: any[];
   loaded: boolean;
   [key: string]: any;
-};
-
-type DetailsActionMenuProps = {
-  kindObj: K8sKind;
-  obj: K8sResourceKind;
 };
 
 type ReplicationControllersTabProps = {

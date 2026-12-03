@@ -2,11 +2,7 @@ import type { FC, ComponentProps } from 'react';
 import { useCallback } from 'react';
 import { DetailsPage } from '@console/internal/components/factory';
 import { navFactory } from '@console/internal/components/utils/horizontal-nav';
-import type { K8sModel, NodeKind } from '@console/internal/module/k8s';
-import { referenceForModel } from '@console/internal/module/k8s';
-import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
+import type { NodeKind } from '@console/internal/module/k8s';
 import { isWindowsNode } from '@console/shared/src/selectors/node';
 import { nodeStatus } from '../../status/node';
 import { NodeConfiguration } from './configuration/NodeConfiguration';
@@ -63,26 +59,5 @@ export const NodeDetailsPage: FC<ComponentProps<typeof DetailsPage>> = (props) =
     return tabs;
   }, []);
 
-  const customActionMenu = (kindObj: K8sModel, obj: NodeKind) => {
-    const resourceKind = referenceForModel(kindObj);
-    const context = { [resourceKind]: obj };
-    return (
-      <ActionServiceProvider context={context}>
-        {({ actions, options, loaded }) =>
-          loaded && (
-            <ActionMenu actions={actions} options={options} variant={ActionMenuVariant.DROPDOWN} />
-          )
-        }
-      </ActionServiceProvider>
-    );
-  };
-
-  return (
-    <DetailsPage
-      {...props}
-      getResourceStatus={nodeStatus}
-      customActionMenu={customActionMenu}
-      pagesFor={pagesFor}
-    />
-  );
+  return <DetailsPage {...props} getResourceStatus={nodeStatus} pagesFor={pagesFor} />;
 };

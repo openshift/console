@@ -16,11 +16,8 @@ import {
   navFactory,
 } from '@console/internal/components/utils';
 import { useK8sWatchResource } from '@console/internal/components/utils/k8s-watch-hook';
-import type { K8sResourceKind, K8sKind } from '@console/internal/module/k8s';
+import type { K8sResourceKind } from '@console/internal/module/k8s';
 import { referenceForModel } from '@console/internal/module/k8s';
-import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { ExternalLink } from '@console/shared/src/components/links/ExternalLink';
 import { useTabbedTableBreadcrumbsFor } from '@console/shared/src/hooks/useTabbedTableBreadcrumb';
@@ -140,19 +137,6 @@ const ServiceDetailsPage: FC<ComponentProps<typeof DetailsPage>> = (props) => {
     },
     navFactory.pods(FunctionsPods),
   ];
-  const actionMenu = (kindObjData: K8sKind, obj: K8sResourceKind) => {
-    const resourceKind = referenceForModel(kindObjData);
-    const context = { [resourceKind]: obj };
-    return (
-      <ActionServiceProvider context={context}>
-        {({ actions, options, loaded }) =>
-          loaded && (
-            <ActionMenu actions={actions} options={options} variant={ActionMenuVariant.DROPDOWN} />
-          )
-        }
-      </ActionServiceProvider>
-    );
-  };
   const breadcrumbs = useTabbedTableBreadcrumbsFor(
     kindObj,
     location,
@@ -168,7 +152,6 @@ const ServiceDetailsPage: FC<ComponentProps<typeof DetailsPage>> = (props) => {
       {...props}
       breadcrumbsFor={() => breadcrumbs}
       pages={pages}
-      customActionMenu={actionMenu}
       customData={{ selectResourcesForName: params.name }}
     />
   );

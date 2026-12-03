@@ -36,9 +36,6 @@ import { PersistentVolumeClaimModel, VolumeAttributesClassModel } from '@console
 import type { PersistentVolumeClaimKind } from '@console/internal/module/k8s';
 import { referenceFor } from '@console/internal/module/k8s';
 import { useExtensions } from '@console/plugin-sdk/src/api/useExtensions';
-import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { LoadingBox } from '@console/shared/src/components/loading/LoadingBox';
 import { Status } from '@console/shared/src/components/status/Status';
@@ -649,27 +646,12 @@ export const PersistentVolumeClaimsPage: FC<PersistentVolumeClaimsPageProps> = (
 export const PersistentVolumeClaimsDetailsPage: FC<DetailsPageProps> = (props) => {
   const { t } = useTranslation('public');
 
-  const customActionMenu = (kindObj, obj) => {
-    const resourceKind = referenceFor(kindObj);
-    const context = { [resourceKind]: obj };
-    return (
-      <ActionServiceProvider context={context}>
-        {({ actions, options, loaded }) =>
-          loaded && (
-            <ActionMenu actions={actions} options={options} variant={ActionMenuVariant.DROPDOWN} />
-          )
-        }
-      </ActionServiceProvider>
-    );
-  };
-
   return (
     <DetailsPage
       {...props}
       getResourceStatus={(pvc) =>
         pvc.metadata.deletionTimestamp ? t('Terminating') : pvc.status.phase
       }
-      customActionMenu={customActionMenu}
       pages={[
         navFactory.details(PVCDetails),
         navFactory.editYaml(),

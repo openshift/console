@@ -12,11 +12,7 @@ import {
   ResourceSummary,
   SectionHeading,
 } from '@console/internal/components/utils';
-import type { K8sKind, K8sResourceKind, RouteKind } from '@console/internal/module/k8s';
-import { referenceForModel } from '@console/internal/module/k8s';
-import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
+import type { RouteKind } from '@console/internal/module/k8s';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { useTabbedTableBreadcrumbsFor } from '@console/shared/src/hooks/useTabbedTableBreadcrumb';
 import { PRIVATE_KNATIVE_SERVING_LABEL } from '../../const';
@@ -67,19 +63,6 @@ const RouteDetailsPage: FC<ComponentProps<typeof DetailsPage>> = (props) => {
   const location = useLocation();
   const isAdminPerspective = useActivePerspective()[0] === 'admin';
   const pages = [navFactory.details(RouteDetails), navFactory.editYaml()];
-  const actionMenu = (kindObjData: K8sKind, obj: K8sResourceKind) => {
-    const resourceKind = referenceForModel(kindObjData);
-    const context = { [resourceKind]: obj };
-    return (
-      <ActionServiceProvider context={context}>
-        {({ actions, options, loaded }) =>
-          loaded && (
-            <ActionMenu actions={actions} options={options} variant={ActionMenuVariant.DROPDOWN} />
-          )
-        }
-      </ActionServiceProvider>
-    );
-  };
   const breadcrumbs = useTabbedTableBreadcrumbsFor(
     kindObj,
     location,
@@ -90,14 +73,7 @@ const RouteDetailsPage: FC<ComponentProps<typeof DetailsPage>> = (props) => {
     isAdminPerspective,
   );
 
-  return (
-    <DetailsPage
-      {...props}
-      breadcrumbsFor={() => breadcrumbs}
-      pages={pages}
-      customActionMenu={actionMenu}
-    />
-  );
+  return <DetailsPage {...props} breadcrumbsFor={() => breadcrumbs} pages={pages} />;
 };
 
 export default RouteDetailsPage;

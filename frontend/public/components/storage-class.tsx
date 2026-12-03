@@ -18,14 +18,10 @@ import type {
   GetDataViewRows,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
 import { StorageClassModel } from '@console/internal/models';
-import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { LoadingBox } from '@console/shared/src/components/loading/LoadingBox';
 import { DASH } from '@console/shared/src/constants/ui';
 import type { StorageClassResourceKind, K8sResourceKind } from '../module/k8s';
-import { referenceForModel } from '../module/k8s';
 import type { DetailsPageProps } from './factory/details';
 import { DetailsPage } from './factory/details';
 import { ListPage } from './factory/list-page';
@@ -211,21 +207,7 @@ export const StorageClassPage: FC = ({ ...props }) => {
 export const StorageClassDetailsPage: FC<DetailsPageProps> = (props) => {
   const pages = [navFactory.details(StorageClassDetails), navFactory.editYaml()];
 
-  const customActionMenu = (kindObj, obj) => {
-    const resourceKind = referenceForModel(kindObj);
-    const context = { [resourceKind]: obj };
-    return (
-      <ActionServiceProvider context={context}>
-        {({ actions, options, loaded }) =>
-          loaded && (
-            <ActionMenu actions={actions} options={options} variant={ActionMenuVariant.DROPDOWN} />
-          )
-        }
-      </ActionServiceProvider>
-    );
-  };
-
-  return <DetailsPage {...props} kind={kind} customActionMenu={customActionMenu} pages={pages} />;
+  return <DetailsPage {...props} kind={kind} pages={pages} />;
 };
 
 type StorageClassListProps = {

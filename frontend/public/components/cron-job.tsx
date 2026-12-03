@@ -12,9 +12,6 @@ import type {
   GetDataViewRows,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
 import { getGroupVersionKindForModel } from '@console/dynamic-plugin-sdk/src/utils/k8s/k8s-ref';
-import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import { Timestamp } from '@console/shared/src/components/datetime/Timestamp';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { DASH } from '@console/shared/src/constants/ui';
@@ -376,38 +373,19 @@ export const CronJobsPage: FC<CronJobsPageProps> = (props) => (
   <ListPage {...props} ListComponent={CronJobsList} kind={kind} canCreate omitFilterToolbar />
 );
 
-export const CronJobsDetailsPage: FC = (props) => {
-  const customActionMenu = (kindObj, obj) => {
-    if (!kindObj || !obj) {
-      return null;
-    }
-    const resourceKind = referenceForModel(kindObj);
-    const context = { [resourceKind]: obj };
-    return (
-      <ActionServiceProvider context={context}>
-        {({ actions, options, loaded }) =>
-          loaded && (
-            <ActionMenu actions={actions} options={options} variant={ActionMenuVariant.DROPDOWN} />
-          )
-        }
-      </ActionServiceProvider>
-    );
-  };
-  return (
-    <DetailsPage
-      {...props}
-      kind={kind}
-      customActionMenu={customActionMenu}
-      pages={[
-        navFactory.details(CronJobDetails),
-        navFactory.editYaml(),
-        navFactory.pods(CronJobPodsComponent),
-        navFactory.jobs(CronJobJobsComponent),
-        navFactory.events(ResourceEventStream),
-      ]}
-    />
-  );
-};
+export const CronJobsDetailsPage: FC = (props) => (
+  <DetailsPage
+    {...props}
+    kind={kind}
+    pages={[
+      navFactory.details(CronJobDetails),
+      navFactory.editYaml(),
+      navFactory.pods(CronJobPodsComponent),
+      navFactory.jobs(CronJobJobsComponent),
+      navFactory.events(ResourceEventStream),
+    ]}
+  />
+);
 
 type CronJobsListProps = {
   data: CronJobKind[];

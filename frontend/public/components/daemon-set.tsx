@@ -5,9 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { ConsoleDataView } from '@console/app/src/components/data-view/ConsoleDataView';
 import { PodDisruptionBudgetField } from '@console/app/src/components/pdb/PodDisruptionBudgetField';
 import type { GetDataViewRows } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
-import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { PodRing } from '@console/shared/src/components/pod/PodRing';
 import { usePodsWatcher } from '@console/shared/src/hooks/usePodsWatcher';
@@ -130,24 +127,10 @@ const DaemonSetPods: FC<DaemonSetPodsProps> = (props) => <PodsComponent {...prop
 
 export const DaemonSetsDetailsPage: FC = (props) => {
   const prometheusIsAvailable = usePrometheusGate();
-  const customActionMenu = (kindObj, obj) => {
-    const resourceKind = referenceForModel(kindObj);
-    const context = { [resourceKind]: obj };
-    return (
-      <ActionServiceProvider context={context}>
-        {({ actions, options, loaded }) =>
-          loaded && (
-            <ActionMenu actions={actions} options={options} variant={ActionMenuVariant.DROPDOWN} />
-          )
-        }
-      </ActionServiceProvider>
-    );
-  };
   return (
     <DetailsPage
       {...props}
       kind={kind}
-      customActionMenu={customActionMenu}
       pages={[
         navFactory.details(DaemonSetDetails),
         ...(prometheusIsAvailable ? [navFactory.metrics()] : []),
