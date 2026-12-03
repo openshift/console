@@ -1,12 +1,14 @@
-import type { FC } from 'react';
-import { useMemo, Suspense } from 'react';
+import type { FC, ReactNode } from 'react';
+import { useCallback, useMemo, Suspense } from 'react';
 import { Grid, GridItem } from '@patternfly/react-core';
+import { DataViewCheckboxFilter } from '@patternfly/react-data-view';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { ConsoleDataView } from '@console/app/src/components/data-view/ConsoleDataView';
 import type {
   ConsoleDataViewColumn,
   GetDataViewRows,
+  ResourceFilters,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
 import { getGroupVersionKindForModel } from '@console/dynamic-plugin-sdk/src/utils/k8s/k8s-ref';
 import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
@@ -196,11 +198,98 @@ const isBuildNewerThen = (newBuild: K8sResourceKind, prevBuild: K8sResourceKind 
   return timeDifference > 0;
 };
 
-const buildStrategy = (buildConfig: K8sResourceKind): BuildStrategyType =>
-  buildConfig.spec.strategy.type;
+/** Legacy FilterToolbar ids, so old `rowFilter-*` URLs keep working. */
+const BUILD_STRATEGY_FILTER_ID = 'build-strategy';
+const BUILD_STATUS_FILTER_ID = 'build-run-status';
 
-const getBuildStatus = (buildConfig: BuildConfig) =>
-  buildConfig?.latestBuild?.status?.phase || 'Unknown';
+const buildStrategyFilterValues = [
+  BuildStrategyType.Docker,
+  BuildStrategyType.Devfile,
+  BuildStrategyType.JenkinsPipeline,
+  BuildStrategyType.Source,
+  BuildStrategyType.Custom,
+] as const;
+
+type BuildConfigFilters = ResourceFilters & {
+  [BUILD_STRATEGY_FILTER_ID]: string[];
+  [BUILD_STATUS_FILTER_ID]: string[];
+};
+
+const useBuildConfigDataViewFilters = () => {
+  const { t } = useTranslation('public');
+
+  const initialFilters = useMemo<BuildConfigFilters>(
+    () => ({
+      [BUILD_STRATEGY_FILTER_ID]: [],
+      [BUILD_STATUS_FILTER_ID]: [],
+    }),
+    [],
+  );
+
+  const additionalFilterNodes = useMemo<ReactNode[]>(
+    () => [
+      <DataViewCheckboxFilter
+        key={BUILD_STRATEGY_FILTER_ID}
+        filterId={BUILD_STRATEGY_FILTER_ID}
+        title={t('Build strategy')}
+        placeholder={t('Filter by strategy')}
+        options={[
+          { value: BuildStrategyType.Docker, label: t('Docker') },
+          { value: BuildStrategyType.Devfile, label: t('Devfile') },
+          { value: BuildStrategyType.JenkinsPipeline, label: t('JenkinsPipeline') },
+          { value: BuildStrategyType.Source, label: t('Source') },
+          { value: BuildStrategyType.Custom, label: t('Custom') },
+        ]}
+      />,
+      <DataViewCheckboxFilter
+        key={BUILD_STATUS_FILTER_ID}
+        filterId={BUILD_STATUS_FILTER_ID}
+        title={t('Build status')}
+        placeholder={t('Filter by status')}
+        options={[
+          { value: 'New', label: t('New') },
+          { value: 'Pending', label: t('Pending') },
+          { value: 'Running', label: t('Running') },
+          { value: 'Complete', label: t('Complete') },
+          { value: 'Failed', label: t('Failed') },
+          { value: 'Error', label: t('Error') },
+          { value: 'Cancelled', label: t('Cancelled') },
+          { value: 'Unknown', label: t('Unknown') },
+        ]}
+      />,
+    ],
+    [t],
+  );
+
+  const matchesAdditionalFilters = useCallback(
+    (buildConfig: BuildConfig, filters: BuildConfigFilters) => {
+      const selectedStrategies = filters[BUILD_STRATEGY_FILTER_ID] ?? [];
+      if (selectedStrategies.length > 0) {
+        const strategy = buildConfig.spec?.strategy?.type ?? '';
+        // Keep strategies outside the known set visible, matching the legacy row filter.
+        const isKnownStrategy = (buildStrategyFilterValues as readonly string[]).includes(
+          strategy,
+        );
+        if (isKnownStrategy && !selectedStrategies.includes(strategy)) {
+          return false;
+        }
+      }
+
+      const selectedStatuses = filters[BUILD_STATUS_FILTER_ID] ?? [];
+      if (selectedStatuses.length > 0) {
+        const status = buildConfig.latestBuild?.status?.phase || 'Unknown';
+        if (!selectedStatuses.includes(status)) {
+          return false;
+        }
+      }
+
+      return true;
+    },
+    [],
+  );
+
+  return { initialFilters, additionalFilterNodes, matchesAdditionalFilters };
+};
 
 const useBuildConfigColumns = (): {
   columns: ConsoleDataViewColumn<BuildConfig>[];
@@ -259,6 +348,8 @@ const useBuildConfigColumns = (): {
 
 const BuildConfigsList: FC<BuildConfigsListProps> = ({ data, loaded, ...props }) => {
   const { columns } = useBuildConfigColumns();
+  const { initialFilters, additionalFilterNodes, matchesAdditionalFilters } =
+    useBuildConfigDataViewFilters();
   const buildModel = referenceForModel(BuildModel);
   const BUILDCONFIG_TO_BUILD_REFERENCE_LABEL = 'openshift.io/build-config.name';
   const [builds, buildsLoaded, buildsLoadError] = useK8sWatchResource<K8sResourceKind[]>({
@@ -299,7 +390,7 @@ const BuildConfigsList: FC<BuildConfigsListProps> = ({ data, loaded, ...props })
 
   return (
     <Suspense fallback={<LoadingBox />}>
-      <ConsoleDataView
+      <ConsoleDataView<BuildConfig, unknown, BuildConfigFilters>
         {...props}
         id={BuildConfigModel}
         label={BuildConfigModel.labelPlural}
@@ -307,6 +398,9 @@ const BuildConfigsList: FC<BuildConfigsListProps> = ({ data, loaded, ...props })
         loaded={loaded}
         columns={columns}
         getDataViewRows={getDataViewRows}
+        initialFilters={initialFilters}
+        additionalFilterNodes={additionalFilterNodes}
+        matchesAdditionalFilters={matchesAdditionalFilters}
       />
     </Suspense>
   );
@@ -317,44 +411,6 @@ BuildConfigsList.displayName = 'BuildConfigsList';
 export const BuildConfigsPage: FC<BuildConfigsPageProps> = (props) => {
   const { t } = useTranslation('public');
   const params = useParams();
-  const allStrategies = [
-    { id: BuildStrategyType.Docker, title: t('Docker') },
-    { id: BuildStrategyType.Devfile, title: t('Devfile') },
-    { id: BuildStrategyType.JenkinsPipeline, title: t('JenkinsPipeline') },
-    { id: BuildStrategyType.Source, title: t('Source') },
-    { id: BuildStrategyType.Custom, title: t('Custom') },
-  ];
-
-  const statusFilters = [
-    { id: 'New', title: t('New') },
-    { id: 'Pending', title: t('Pending') },
-    { id: 'Running', title: t('Running') },
-    { id: 'Complete', title: t('Complete') },
-    { id: 'Failed', title: t('Failed') },
-    { id: 'Error', title: t('Error') },
-    { id: 'Cancelled', title: t('Cancelled') },
-    { id: 'Unknown', title: t('Unknown') },
-  ];
-
-  const filters = [
-    {
-      filterGroupName: t('Build strategy'),
-      type: 'build-strategy',
-      reducer: buildStrategy,
-      items: allStrategies,
-    },
-    {
-      filterGroupName: t('Build status'),
-      type: 'build-run-status',
-      reducer: getBuildStatus,
-      items: statusFilters,
-      filter: (filterValue, build: BuildConfig): boolean => {
-        const status = build?.latestBuild?.status?.phase ?? 'Unknown';
-        return !filterValue.selected?.length || (status && filterValue.selected.includes(status));
-      },
-    },
-  ];
-
   const namespace = props.namespace ?? params?.ns;
   const createProps = {
     to: `/k8s/ns/${namespace || 'default'}/buildconfigs/~new/form`,
@@ -371,7 +427,6 @@ export const BuildConfigsPage: FC<BuildConfigsPageProps> = (props) => {
         canCreate={props.canCreate ?? true}
         createProps={createProps}
         filterLabel={props.filterLabel}
-        rowFilters={filters}
         omitFilterToolbar
         hideColumnManagement
       />
