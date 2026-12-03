@@ -115,25 +115,26 @@ export const ConnectedPageHeading = connectToModel(
       {},
     );
 
-    const actions =
-      hasExtensionActions && !customActionMenu ? (
-        <LazyActionMenu
-          context={{ [modelReference]: data }}
-          variant={ActionMenuVariant.DROPDOWN}
-          label={t('Actions')}
-        />
-      ) : (
-        <>
-          {hasButtonActions && hasData && (
-            <ActionButtons actionButtons={buttonActions.map((a) => a(kindObj, data))} />
-          )}
+    const actions = (
+      <>
+        {hasButtonActions && hasData && (
+          <ActionButtons actionButtons={buttonActions.map((a) => a(kindObj, data))} />
+        )}
 
-          {hasData &&
-            (_.isFunction(customActionMenu)
-              ? customActionMenu(kindObj, data, extraResources)
-              : customActionMenu)}
-        </>
-      );
+        {hasExtensionActions && !customActionMenu ? (
+          <LazyActionMenu
+            context={{ [modelReference]: data }}
+            variant={ActionMenuVariant.DROPDOWN}
+            label={t('Actions')}
+          />
+        ) : (
+          hasData &&
+          (_.isFunction(customActionMenu)
+            ? customActionMenu(kindObj, data, extraResources)
+            : customActionMenu)
+        )}
+      </>
+    );
 
     return (
       <PageHeading
