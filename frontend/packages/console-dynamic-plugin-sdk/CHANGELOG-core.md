@@ -13,8 +13,7 @@ compatibility table in [Console dynamic plugins README](./README.md).
 ## 5.2.0.prerelease.1 - TBD
 
 - Fixed Console discarding actions contributed via `console.action/resource-provider` and
-  `console.action/filter` on resource list and details pages, caused by matching the resource's
-  `group~version~Kind` reference against its bare kind ([CONSOLE-5143], [#17564])
+  `console.action/filter` on resource list and details pages ([CONSOLE-5143], [#17564])
 
 ## 5.1.0 - 2026-12-14
 
