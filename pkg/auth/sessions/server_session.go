@@ -69,6 +69,13 @@ func (ss *SessionStore) AddSession(tokenVerifier IDTokenVerifier, token *oauth2.
 	return ls, nil
 }
 
+// SessionCount returns the number of sessions currently stored.
+func (ss *SessionStore) SessionCount() int {
+	ss.mux.Lock()
+	defer ss.mux.Unlock()
+	return len(ss.byToken)
+}
+
 func (ss *SessionStore) GetSession(sessionToken, refreshToken string) *LoginState {
 	ss.mux.Lock()
 	defer ss.mux.Unlock()

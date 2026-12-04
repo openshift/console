@@ -1,6 +1,8 @@
 package sessions
 
 import (
+	"crypto/sha256"
+	"crypto/subtle"
 	"fmt"
 	"net/http"
 	"os"
@@ -15,6 +17,7 @@ import (
 )
 
 const maxCookieSize = 4000
+const sessionCookieMaxAge = 30 * 24 * 60 * 60
 
 type CombinedSessionStore struct {
 	serverStore *SessionStore
@@ -37,6 +40,7 @@ func NewSessionStore(authnKey, encryptKey []byte, secureCookies bool, cookiePath
 	keyPairs := [][]byte{authnKey, encryptKey}
 	keyPairs = append(keyPairs, previousKeyPairs...)
 	clientStore := gorilla.NewCookieStore(keyPairs...)
+	clientStore.MaxAge(sessionCookieMaxAge)
 	clientStore.Options.Secure = secureCookies
 	clientStore.Options.HttpOnly = true
 	clientStore.Options.SameSite = http.SameSiteStrictMode
@@ -180,6 +184,66 @@ func (cs *CombinedSessionStore) GetSession(w http.ResponseWriter, r *http.Reques
 	return loginState, nil
 }
 
+// CookieLifetime bounds how long an issued cookie can reach a lifecycle guard.
+func (cs *CombinedSessionStore) CookieLifetime() time.Duration {
+	return sessionCookieMaxAge * time.Second
+}
+
+// GetSessionByToken looks up a tracked session under the store lifecycle lock.
+func (cs *CombinedSessionStore) GetSessionByToken(token string) *LoginState {
+	cs.sessionLock.Lock()
+	defer cs.sessionLock.Unlock()
+	return cs.serverStore.GetSession(token, "")
+}
+
+// RecoverSession reuses a valid tracked session or creates its replacement.
+func (cs *CombinedSessionStore) RecoverSession(w http.ResponseWriter, r *http.Request, sessionToken string, token *oauth2.Token) (*LoginState, error) {
+	cs.sessionLock.Lock()
+	defer cs.sessionLock.Unlock()
+
+	cs.expireOldPodCookies(w, r)
+	if token == nil || token.AccessToken == "" {
+		return nil, fmt.Errorf("missing recovery access token")
+	}
+	ls := cs.serverStore.GetSession(sessionToken, "")
+	if ls != nil {
+		trackedDigest := sha256.Sum256([]byte(ls.AccessToken()))
+		recoveryDigest := sha256.Sum256([]byte(token.AccessToken))
+		switch {
+		case subtle.ConstantTimeCompare(trackedDigest[:], recoveryDigest[:]) != 1:
+			return nil, fmt.Errorf("recovery credential does not match the tracked session")
+		case ls.IsExpired() || ls.ShouldRotate():
+			cs.serverStore.DeleteBySessionToken(sessionToken)
+			ls = nil
+		}
+	}
+	created := ls == nil
+	if created {
+		var err error
+		ls, err = cs.serverStore.AddSession(nil, token)
+		if err != nil {
+			return nil, err
+		}
+	}
+	clientSession := cs.getCookieSession(r)
+	clientSession.sessionToken.Values["session-token"] = ls.sessionToken
+	cs.setRefreshTokenCookie(clientSession, ls.refreshToken)
+	if err := clientSession.save(r, w); err != nil {
+		if created {
+			cs.serverStore.DeleteBySessionToken(ls.sessionToken)
+		}
+		return nil, err
+	}
+	return ls, nil
+}
+
+// GetCookieSessionToken reads the session identifier without accessing server state.
+func (cs *CombinedSessionStore) GetCookieSessionToken(r *http.Request) string {
+	clientSession := cs.getCookieSession(r)
+	token, _ := clientSession.sessionToken.Values["session-token"].(string)
+	return token
+}
+
 func (cs *CombinedSessionStore) GetCookieRefreshToken(r *http.Request) string {
 	clientSession, _ := cs.clientStore.Get(r, openshiftRefreshTokenCookieName)
 	if refreshToken, ok := clientSession.Values["refresh-token"].(string); ok {
@@ -248,8 +312,16 @@ func (cs *CombinedSessionStore) UpdateTokens(w http.ResponseWriter, r *http.Requ
 }
 
 func (cs *CombinedSessionStore) DeleteSession(w http.ResponseWriter, r *http.Request) error {
+	return cs.DeleteSessionWithToken(w, r, "")
+}
+
+// DeleteSessionWithToken also removes the tracked session when request cookies are stale.
+func (cs *CombinedSessionStore) DeleteSessionWithToken(w http.ResponseWriter, r *http.Request, sessionToken string) error {
 	cs.sessionLock.Lock()
 	defer cs.sessionLock.Unlock()
+	if sessionToken != "" {
+		cs.serverStore.DeleteBySessionToken(sessionToken)
+	}
 
 	for _, cookie := range r.Cookies() {
 		if strings.HasPrefix(cookie.Name, OpenshiftAccessTokenCookieName) {
