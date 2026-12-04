@@ -32,6 +32,28 @@ describe('InternalToastProvider', () => {
     expect(typeof notificationHistoryContext.clearNotification).toBe('function');
   });
 
+  it('layers toast notifications under an open modal', async () => {
+    // Regression test for OCPBUGS-139146: https://issues.redhat.com/browse/OCPBUGS-139146
+    renderWithProviders(
+      <InternalToastProvider>
+        <TestComponent />
+      </InternalToastProvider>,
+    );
+
+    act(() => {
+      toastContext.addToast({
+        title: 'Operator migration failed',
+        variant: AlertVariant.danger,
+        content: 'Roll back required',
+      });
+    });
+
+    const toastGroup = await screen.findByTestId('toast-notifications');
+    expect(toastGroup).toHaveStyle({
+      '--pf-v6-c-alert-group--m-toast--ZIndex': 'calc(var(--pf-t--global--z-index--md) + 1)',
+    });
+  });
+
   it('should add and remove alerts', async () => {
     renderWithProviders(
       <InternalToastProvider>
