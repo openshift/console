@@ -1,3 +1,5 @@
+'use no memo';
+
 import type { ReactNode, ReactElement, FC } from 'react';
 import { useMemo, Fragment, useEffect } from 'react';
 import type { GraphElement } from '@patternfly/react-topology';

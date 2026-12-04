@@ -14,6 +14,7 @@ import {
   type SharedObject,
   sharing,
   SwcJsMinimizerRspackPlugin,
+  type SwcLoaderOptions,
   experiments,
 } from '@rspack/core';
 import { ReactRefreshRspackPlugin } from '@rspack/plugin-react-refresh';
@@ -67,6 +68,27 @@ const getSharedModuleImport = (moduleName: string) => {
 const sharedPluginModulesTest = getVendorModuleRegExp(
   sharedPluginModules.map(getSharedModuleImport),
 );
+
+const swcLoaderOptions = ({ reactCompiler = false } = {}): SwcLoaderOptions => ({
+  detectSyntax: 'auto',
+  jsc: {
+    parser: {
+      syntax: 'typescript',
+      tsx: true,
+    },
+    transform: {
+      react: {
+        runtime: 'automatic',
+        development: REACT_REFRESH,
+        refresh: REACT_REFRESH,
+      },
+      ...(reactCompiler ? { reactCompiler: { target: '18' } } : {}),
+    },
+    target: 'es2021',
+  },
+  sourceMaps: true,
+  minify: false,
+});
 
 const dynamicModuleMaps = resolveDynamicModuleMaps(dynamicModulePackageSpecs, [
   path.resolve(import.meta.dirname, 'node_modules'),
@@ -138,7 +160,7 @@ const config: Configuration = {
   },
   performance: {
     // The maximum size in MiB of the entrypoint and generated files permitted by analyze.sh
-    maxEntrypointSize: 8.3 * 1048576,
+    maxEntrypointSize: 8.6 * 1048576,
     maxAssetSize: 3.71 * 1048576, // the size of the monaco-editor chunk
   },
   devServer: {
@@ -172,30 +194,23 @@ const config: Configuration = {
         sideEffects: true,
       },
       {
+        // Vendored packages might not be written with React Compiler in mind.
         test: /(\.js)|(\.tsx?)$/,
-        exclude: /node_modules\/(?!(bitbucket|ky|ini|@patternfly(-\S+)?)\/)/,
+        include: /node_modules\/(bitbucket|ky|ini|@patternfly(-\S+)?)\//,
         type: 'javascript/auto',
         use: {
           loader: 'builtin:swc-loader',
-          options: {
-            detectSyntax: 'auto',
-            jsc: {
-              parser: {
-                syntax: 'typescript',
-                tsx: true,
-              },
-              transform: {
-                react: {
-                  runtime: 'automatic',
-                  development: REACT_REFRESH,
-                  refresh: REACT_REFRESH,
-                },
-              },
-              target: 'es2021',
-            },
-            sourceMaps: true,
-            minify: false,
-          },
+          options: swcLoaderOptions(),
+        },
+      },
+      {
+        // First-party code runs through React Compiler for performance.
+        test: /\.tsx?$/,
+        exclude: /node_modules\//,
+        type: 'javascript/auto',
+        use: {
+          loader: 'builtin:swc-loader',
+          options: swcLoaderOptions({ reactCompiler: true }),
         },
       },
       {
