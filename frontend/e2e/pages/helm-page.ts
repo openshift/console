@@ -244,6 +244,26 @@ export class HelmPage extends BasePage {
     return this.page.getByText(/clear filters/i);
   }
 
+  getCatalogFilterGroup(groupName: string): Locator {
+    return this.page.locator(`[data-test-group-name="${groupName}"]`);
+  }
+
+  getCatalogFilterItem(groupName: string, filterName: string): Locator {
+    return this.page.locator(`[data-test="${groupName}-${filterName}"]`);
+  }
+
+  getCatalogSortDropdown(): Locator {
+    return this.page.locator('[data-test="sort-dropdown"]');
+  }
+
+  getCertifiedBadge(): Locator {
+    return this.page.locator('img[alt="Certified"]');
+  }
+
+  getCatalogSidePane(): Locator {
+    return this.page.locator('[role="dialog"]');
+  }
+
   async waitForHelmReleaseDeployed(
     ns: string,
     releaseName: string,
