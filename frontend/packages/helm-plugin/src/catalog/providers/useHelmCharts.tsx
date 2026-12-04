@@ -78,7 +78,7 @@ const useHelmCharts: ExtensionHook<CatalogItem[]> = ({
               const repoList = repos.map((r) => `${r.name}: ${r.error}`).join(', ');
               toast.addToast({
                 variant: AlertVariant.danger,
-                title: t('Helm Chart repository error'),
+                title: t('Helm chart repository error'),
                 content: t('The following repositories are unreachable: {{repoList}}', {
                   repoList,
                 }),

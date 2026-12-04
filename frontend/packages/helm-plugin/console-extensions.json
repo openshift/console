@@ -149,7 +149,7 @@
     "type": "dev-console.add/action-group",
     "properties": {
       "id": "helm-chart-repositories",
-      "name": "%helm-plugin~Helm Chart repositories%",
+      "name": "%helm-plugin~Helm chart repositories%",
       "insertAfter": "local-machine"
     }
   },
@@ -165,8 +165,8 @@
       "id": "helm",
       "groupId": "developer-catalog",
       "href": "/catalog/ns/:namespace?catalogType=HelmChart",
-      "label": "%helm-plugin~Helm Chart%",
-      "description": "%helm-plugin~Browse the catalog to discover and install Helm Charts%",
+      "label": "%helm-plugin~Helm chart%",
+      "description": "%helm-plugin~Browse the catalog to discover and install Helm charts%",
       "icon": { "$codeRef": "helmIcons.helmCatalogIconSVG" }
     },
     "flags": {
@@ -179,8 +179,8 @@
       "id": "project-helm-chart-repositories",
       "groupId": "helm-chart-repositories",
       "href": "/helm-repositories/ns/:namespace/~new/form?actionOrigin=addPage",
-      "label": "%helm-plugin~Helm Chart repositories%",
-      "description": "%helm-plugin~Add a Helm Chart Repository to extend the Developer Catalog%",
+      "label": "%helm-plugin~Helm chart repositories%",
+      "description": "%helm-plugin~Add a Helm chart repository to extend the software catalog%",
       "icon": { "$codeRef": "helmIcons.helmChartRepositoriesIconElement" },
       "accessReview": [
         { "group": "helm.openshift.io", "resource": "ProjectHelmChartRepository", "verb": "create" }
@@ -194,12 +194,12 @@
     "type": "console.catalog/item-type",
     "properties": {
       "type": "HelmChart",
-      "title": "%helm-plugin~Helm Charts%",
+      "title": "%helm-plugin~Helm charts%",
       "catalogDescription": { "$codeRef": "getHelmCatalogTypeDescription" },
-      "typeDescription": "%helm-plugin~**Helm Charts** are packages for deploying an Application or components of a larger Application.%",
+      "typeDescription": "%helm-plugin~**Helm charts** are packages for deploying an application or components of a larger application.%",
       "filters": [
         {
-          "label": "%helm-plugin~Chart Repositories%",
+          "label": "%helm-plugin~Chart repositories%",
           "attribute": "chartRepositoryTitle"
         },
         {
@@ -217,7 +217,7 @@
     "properties": {
       "catalogId": "dev-catalog",
       "type": "HelmChart",
-      "title": "%helm-plugin~Helm Charts%",
+      "title": "%helm-plugin~Helm charts%",
       "provider": { "$codeRef": "helmChartProvider" }
     },
     "flags": {

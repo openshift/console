@@ -20,7 +20,7 @@ const LinkToCreatePHCR: FC = () => {
       <Trans ns="helm-plugin">
         Alternatively, developers can{' '}
         <Link to={`/helm-repositories/ns/${namespace}/~new/form?actionOrigin=catalog`}>
-          try to configure their own custom Helm Chart repository
+          try to configure their own custom Helm chart repository
         </Link>
         .
       </Trans>

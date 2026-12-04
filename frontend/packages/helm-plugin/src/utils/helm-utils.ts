@@ -170,7 +170,7 @@ export const concatVersions = (
 ): string => {
   let title = chartVersion.split('--')[0];
   if (appVersion) {
-    title += t('helm-plugin~ / App Version {{appVersion}}', { appVersion });
+    title += t('helm-plugin~ / App version {{appVersion}}', { appVersion });
   }
   if (chartRepoName) {
     title += t('helm-plugin~ (Provided by {{chartRepoName}})', {
@@ -229,7 +229,7 @@ export const getHelmActionConfig = (
         title: t('helm-plugin~Create Helm release'),
         subTitle: {
           form: t(
-            'helm-plugin~You can create a Helm release by completing the form. The Helm Chart authors might have provided default values.',
+            'helm-plugin~You can create a Helm release by completing the form. The Helm chart authors might have provided default values.',
           ),
           yaml: t(
             'helm-plugin~You can create a Helm release by manually entering YAML or JSON definitions.',

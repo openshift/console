@@ -29,6 +29,6 @@ describe('HelmReleaseNotes', () => {
 
     // Check for empty state content
     expect(screen.getByText('No release notes available')).toBeTruthy();
-    expect(screen.getByText('Release notes are not available for this Helm Chart.')).toBeTruthy();
+    expect(screen.getByText('Release notes are not available for this Helm chart.')).toBeTruthy();
   });
 });
