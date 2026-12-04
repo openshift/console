@@ -46,8 +46,9 @@ export default defineConfig({
   setupFiles: [
     './__mocks__/textEncoderDecoder.ts',
     './__mocks__/transformStream.ts',
+    './__mocks__/immediates.ts',
+    './__mocks__/markResourceTiming.ts',
     './__mocks__/fetch.ts',
-    './__mocks__/helmet.ts',
     './__mocks__/matchMedia.ts',
     './__mocks__/resizeObserver.ts',
     './__mocks__/serverFlags.ts',

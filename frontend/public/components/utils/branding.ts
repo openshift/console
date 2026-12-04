@@ -6,6 +6,7 @@ import {
   THEME_LIGHT,
   darkThemeMq,
 } from '@console/app/src/providers/theme/ThemeProvider';
+import { getProductName } from '@console/shared/src/utils/branding';
 import okdLogoImg from '../../imgs/okd-logo.svg';
 import dedicatedLogoImg from '../../imgs/openshift-dedicated-logo.svg';
 import openshiftLogoImg from '../../imgs/openshift-logo.svg';
@@ -18,41 +19,30 @@ export const MASTHEAD_TYPE = 'Masthead';
 
 export const getBrandingDetails = () => {
   let staticLogo: string;
-  let productName: string;
   // Webpack won't bundle these images if we don't directly reference them, hence the switch
   switch (window.SERVER_FLAGS.branding) {
     case 'openshift':
       staticLogo = openshiftLogoImg;
-      productName = 'Red Hat OpenShift';
       break;
     case 'ocp':
       staticLogo = openshiftLogoImg;
-      productName = 'Red Hat OpenShift';
       break;
     case 'online':
       staticLogo = onlineLogoImg;
-      productName = 'Red Hat OpenShift Online';
       break;
     case 'dedicated':
       staticLogo = dedicatedLogoImg;
-      productName = 'Red Hat OpenShift Dedicated';
       break;
     case 'azure':
       staticLogo = openshiftLogoImg;
-      productName = 'Azure Red Hat OpenShift';
       break;
     case 'rosa':
       staticLogo = rosaLogoImg;
-      productName = 'Red Hat OpenShift Service on AWS';
       break;
     default:
       staticLogo = okdLogoImg;
-      productName = 'OKD';
   }
-  if (window.SERVER_FLAGS.customProductName) {
-    productName = window.SERVER_FLAGS.customProductName;
-  }
-  return { staticLogo, productName };
+  return { staticLogo, productName: getProductName() };
 };
 
 /** Fetches given custom logo and returns its blob URL.
