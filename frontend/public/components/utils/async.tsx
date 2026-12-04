@@ -16,11 +16,35 @@ export type AsyncComponentProps<C extends ComponentType> = Pick<
   LoadingComponent?: ComponentType<Partial<Pick<ComponentProps<typeof LoadingBox>, 'blame'>>>;
 } & ComponentProps<C>;
 
-/** Comparing two functions is not the *best* solution, but we can handle false negatives. */
+/** A loader function that wraps another loader, attaching the wrapped loader
+ * as the non-enumerable `__wrappedLoader` property. */
+type FallbackWrapperLoader = LazyLoader<ComponentType<unknown>> & {
+  __wrappedLoader: LazyLoader<ComponentType<unknown>>;
+};
+
+/** Fallback wrappers around other loaders share their source code, so two
+ * wrappers can only be distinguished by identity. */
+const isFallbackWrapperLoader = (loader?: LazyLoader<ComponentType<unknown>>): boolean =>
+  !!loader && Object.prototype.hasOwnProperty.call(loader, '__wrappedLoader');
+
+/** Comparing two loader functions by identity or (as a fallback for inline
+ * closures recreated each render) by name and source code. */
 const sameLoader = (
   a?: LazyLoader<ComponentType<unknown>>,
   b?: LazyLoader<ComponentType<unknown>>,
-) => a?.name === b?.name && (a || 'a').toString() === (b || 'b').toString();
+) =>
+  a === b ||
+  // Fallback wrappers of the same underlying loader are interchangeable
+  (isFallbackWrapperLoader(a) &&
+    isFallbackWrapperLoader(b) &&
+    (a as FallbackWrapperLoader).__wrappedLoader ===
+      (b as FallbackWrapperLoader).__wrappedLoader) ||
+  (a?.name === b?.name &&
+    (a || 'a').toString() === (b || 'b').toString() &&
+    // A closure's source does not capture its bound values, so identical source
+    // is only conclusive when neither loader wraps another loader.
+    !isFallbackWrapperLoader(a) &&
+    !isFallbackWrapperLoader(b));
 
 /** Maximum number of retries for loading a component. */
 const MAX_RETRIES = 25;
@@ -62,11 +86,17 @@ const withRetry =
 export const AsyncComponent = <C extends ComponentType>({
   loader,
   LoadingComponent = LoadingBox,
-  // Typically import loader strings are of the form "() => import('./path/to/Component').then(c => c.Component)"
-  // So we extract "Component" from the end of the string for easier identification.
-  blame = String(loader).split('.').pop().replaceAll(')', '') ?? 'AsyncComponent',
+  blame,
   ...props
 }: AsyncComponentProps<C>): ReturnType<FC> => {
+  // Typically import loader strings are of the form "() => import('./path/to/Component').then(c => c.Component)"
+  // So we extract "Component" from the end of the string for easier identification.
+  // Fallback wrappers hide the wrapped loader's source, so unwrap first.
+  const blameSource = isFallbackWrapperLoader(loader)
+    ? (loader as unknown as FallbackWrapperLoader).__wrappedLoader
+    : loader;
+  const resolvedBlame =
+    blame ?? String(blameSource).split('.').pop().replaceAll(')', '') ?? 'AsyncComponent';
   /**
    * Use refs to make the loader referentially stable. Only rerender
    * when the loader actually changes according to {@link sameLoader}.
@@ -96,7 +126,7 @@ export const AsyncComponent = <C extends ComponentType>({
    */
   return (
     <ErrorBoundaryPage>
-      <Suspense fallback={<LoadingComponent blame={blame} />}>
+      <Suspense fallback={<LoadingComponent blame={resolvedBlame} />}>
         <LazyComponent {...(props as any)} />
       </Suspense>
     </ErrorBoundaryPage>

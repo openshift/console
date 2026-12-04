@@ -1,5 +1,5 @@
 import type { ComponentProps, FC } from 'react';
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { Menu, MenuContent, MenuList, Popper } from '@patternfly/react-core';
 import * as _ from 'lodash';
 import type { Action, MenuOption } from '@console/dynamic-plugin-sdk';
@@ -30,6 +30,11 @@ export const ActionMenu: FC<ActionMenuProps> = ({
   const isKebabVariant = variant === ActionMenuVariant.KEBAB;
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  // The wrapper div reports (re)mounts via its ref so that Popper re-runs its
+  // [showPopper, popperRef] effect for menus that mount while already open;
+  // PatternFly's Menu requires an object ref for keyboard navigation.
+  const [menuNode, setMenuNode] = useState<HTMLDivElement | null>(null);
+  const popperRef = useMemo(() => ({ current: menuNode }), [menuNode]);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const menuOptions = options?.length > 0 ? options : actions;
@@ -63,10 +68,23 @@ export const ActionMenu: FC<ActionMenuProps> = ({
       return;
     }
 
+    // Ignore stale results when the actions change while checks are in flight
+    let cancelled = false;
     const promises = actions.map((action) => checkAccess(action.accessReview));
     Promise.all(promises)
-      .then((results) => setAccessReviewAllowed(_.some(results, 'status.allowed')))
-      .catch(() => setAccessReviewAllowed(true));
+      .then((results) => {
+        if (!cancelled) {
+          setAccessReviewAllowed(_.some(results, 'status.allowed'));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAccessReviewAllowed(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [actions, isKebabVariant, allRequireAccessReview]);
 
   const isVisible =
@@ -74,13 +92,19 @@ export const ActionMenu: FC<ActionMenuProps> = ({
     (isKebabVariant || !allRequireAccessReview || accessReviewAllowed === true);
 
   const menu = (
-    <Menu ref={menuRef} containsFlyout onSelect={hideMenu}>
-      <MenuContent data-test-id="action-items" data-test="action-items">
-        <MenuList className={className}>
-          <ActionMenuContent options={menuOptions} onClick={hideMenu} focusItem={menuOptions[0]} />
-        </MenuList>
-      </MenuContent>
-    </Menu>
+    <div ref={setMenuNode}>
+      <Menu ref={menuRef} containsFlyout onSelect={hideMenu}>
+        <MenuContent data-test-id="action-items" data-test="action-items">
+          <MenuList className={className}>
+            <ActionMenuContent
+              options={menuOptions}
+              onClick={hideMenu}
+              focusItem={menuOptions[0]}
+            />
+          </MenuList>
+        </MenuContent>
+      </Menu>
+    </div>
   );
 
   return (
@@ -99,6 +123,7 @@ export const ActionMenu: FC<ActionMenuProps> = ({
         <Popper
           triggerRef={toggleRef}
           popper={menu}
+          popperRef={popperRef}
           placement="bottom-end"
           isVisible={isOpen}
           appendTo={appendTo || (() => containerRef.current)}

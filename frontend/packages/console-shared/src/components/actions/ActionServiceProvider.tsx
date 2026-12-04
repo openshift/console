@@ -19,6 +19,7 @@ export const ActionServiceProvider: FC<ActionServiceProviderProps> = ({ context,
   const [contextMap, setContextMap] = useState<ActionContext>(context);
   const [actionsMap, setActionsMap] = useState<{ [uid: string]: Action[] }>({});
   const [loadError, setLoadError] = useState<any>();
+  const [contextRevision, setContextRevision] = useState(0);
 
   const memoizedContext = useDeepCompareMemoize(context);
 
@@ -58,6 +59,14 @@ export const ActionServiceProvider: FC<ActionServiceProviderProps> = ({ context,
     setPrevMemoizedContext(memoizedContext);
     setContextMap((prevContext) => ({ ...prevContext, ...memoizedContext }));
   }
+  // Scopes may be mutated in place (e.g. topology graph elements); deep compare
+  // cannot see that, so bump the revision on any context prop identity change
+  // to re-run the provider hooks even when a scope keeps its identity
+  const [prevContextProp, setPrevContextProp] = useState(context);
+  if (context !== prevContextProp) {
+    setPrevContextProp(context);
+    setContextRevision((revision) => revision + 1);
+  }
 
   return (
     <>
@@ -66,7 +75,8 @@ export const ActionServiceProvider: FC<ActionServiceProviderProps> = ({ context,
           key={contextId}
           contextId={contextId}
           scope={contextMap[contextId]}
-          onActionsLoaded={(value) => onActionsLoaded(value, contextId)}
+          contextRevision={contextRevision}
+          onActionsLoaded={onActionsLoaded}
           onContextChange={onContextChange}
           onLoadError={setLoadError}
         />
