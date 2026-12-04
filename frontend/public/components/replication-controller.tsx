@@ -19,16 +19,12 @@ import type {
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
 import { selectorToString } from '@console/dynamic-plugin-sdk/src/utils/k8s';
 import { getGroupVersionKindForModel } from '@console/dynamic-plugin-sdk/src/utils/k8s/k8s-ref';
-import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
-import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import { Timestamp } from '@console/shared/src/components/datetime/Timestamp';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { Status } from '@console/shared/src/components/status/Status';
 import { DASH } from '@console/shared/src/constants/ui';
 import { ReplicationControllerModel } from '../models';
-import type { K8sModel, K8sResourceKind, ReplicationControllerKind } from '../module/k8s';
+import type { K8sResourceKind, ReplicationControllerKind } from '../module/k8s';
 import { referenceForModel } from '../module/k8s';
 import { ResourceEventStream } from './events';
 import { DetailsPage, ListPage, sorts } from './factory';
@@ -128,39 +124,22 @@ const Details: FC<{ obj: ReplicationControllerKind }> = ({ obj: replicationContr
   );
 };
 
-export const ReplicationControllersDetailsPage: FC = (props) => {
-  const customActionMenu = (kindObj: K8sModel, obj: K8sResourceKind) => {
-    const resourceKind = referenceForModel(kindObj);
-    const context = { [resourceKind]: obj };
-    return (
-      <ActionServiceProvider context={context}>
-        {({ actions, options, loaded }) =>
-          loaded && (
-            <ActionMenu actions={actions} options={options} variant={ActionMenuVariant.DROPDOWN} />
-          )
-        }
-      </ActionServiceProvider>
-    );
-  };
-
-  return (
-    <DetailsPage
-      {...props}
-      kind={referenceForModel(ReplicationControllerModel)}
-      getResourceStatus={(resource: K8sResourceKind) =>
-        resource?.metadata?.annotations?.['openshift.io/deployment.phase'] || null
-      }
-      customActionMenu={customActionMenu}
-      pages={[
-        details(Details),
-        editYaml(),
-        pods(ReplicationControllerPods),
-        envEditor(EnvironmentTab),
-        events(ResourceEventStream),
-      ]}
-    />
-  );
-};
+export const ReplicationControllersDetailsPage: FC = (props) => (
+  <DetailsPage
+    {...props}
+    kind={referenceForModel(ReplicationControllerModel)}
+    getResourceStatus={(resource: K8sResourceKind) =>
+      resource?.metadata?.annotations?.['openshift.io/deployment.phase'] || null
+    }
+    pages={[
+      details(Details),
+      editYaml(),
+      pods(ReplicationControllerPods),
+      envEditor(EnvironmentTab),
+      events(ResourceEventStream),
+    ]}
+  />
+);
 
 const tableColumnInfo = [
   { id: 'name' },
@@ -177,7 +156,6 @@ const getDataViewRows: GetDataViewRows<ReplicationControllerKind> = (data, colum
   data.map(({ obj }) => {
     const { name, namespace } = obj.metadata;
     const phase = obj?.metadata?.annotations?.['openshift.io/deployment.phase'];
-    const context = { [referenceForModel(ReplicationControllerModel)]: obj };
 
     const rowCells: { [columnId: string]: Omit<ConsoleDataViewCell, 'id'> } = {
       [tableColumnInfo[0].id]: {
@@ -207,12 +185,10 @@ const getDataViewRows: GetDataViewRows<ReplicationControllerKind> = (data, colum
       [tableColumnInfo[6].id]: {
         cell: <Timestamp timestamp={obj.metadata.creationTimestamp} />,
       },
-      [tableColumnInfo[7].id]: {
-        cell: <LazyActionMenu context={context} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[7].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,

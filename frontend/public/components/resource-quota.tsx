@@ -32,7 +32,6 @@ import type {
   RowProps,
   WatchK8sResource,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
 import { Timestamp } from '@console/shared/src/components/datetime/Timestamp';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { YellowExclamationTriangleIcon } from '@console/shared/src/components/status/icons';
@@ -83,17 +82,6 @@ const isClusterQuota = (quota: QuotaKind) => !quota.metadata.namespace;
 
 const clusterQuotaReference = referenceForModel(ClusterResourceQuotaModel);
 const appliedClusterQuotaReference = referenceForModel(AppliedClusterResourceQuotaModel);
-
-const quotaActions = (quota: QuotaKind) => {
-  if (quota.kind === 'ResourceQuota') {
-    return <LazyActionMenu context={{ [referenceForModel(ResourceQuotaModel)]: quota }} />;
-  }
-
-  if (quota.kind === 'ClusterResourceQuota') {
-    return <LazyActionMenu context={{ [clusterQuotaReference]: quota }} />;
-  }
-  return null;
-};
 
 const getQuotaResourceTypes = (quota: QuotaKind): string[] => {
   const specHard = isClusterQuota(quota)
@@ -486,12 +474,10 @@ const getResourceQuotaDataViewRows = (
       [resourceQuotaTableColumnInfo[5].id]: {
         cell: <Timestamp timestamp={metadata.creationTimestamp} />,
       },
-      [resourceQuotaTableColumnInfo[6].id]: {
-        cell: quotaActions(obj),
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === resourceQuotaTableColumnInfo[6].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       const props = rowCells[id]?.props || undefined;
       return {

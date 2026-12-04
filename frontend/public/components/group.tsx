@@ -10,14 +10,12 @@ import type {
   GetDataViewRows,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
 import { k8sPatchResource } from '@console/dynamic-plugin-sdk/src/utils/k8s';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import { Timestamp } from '@console/shared/src/components/datetime/Timestamp';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { DASH } from '@console/shared/src/constants/ui';
 import { useWarningModal } from '@console/shared/src/hooks/useWarningModal';
 import { GroupModel, UserModel } from '../models';
-import type { GroupKind, K8sResourceKind } from '../module/k8s';
+import type { GroupKind } from '../module/k8s';
 import { referenceForModel } from '../module/k8s';
 import { DetailsPage } from './factory/details';
 import { ListPage } from './factory/list-page';
@@ -36,8 +34,6 @@ const tableColumnInfo = [{ id: 'name' }, { id: 'users' }, { id: 'created' }, { i
 const getDataViewRows: GetDataViewRows<GroupKind> = (data, columns) =>
   data.map(({ obj }) => {
     const { metadata } = obj;
-    const resourceKind = referenceForModel(GroupModel);
-    const context = { [resourceKind]: obj };
 
     const rowCells = {
       [tableColumnInfo[0].id]: {
@@ -55,12 +51,10 @@ const getDataViewRows: GetDataViewRows<GroupKind> = (data, columns) =>
       [tableColumnInfo[2].id]: {
         cell: <Timestamp timestamp={metadata.creationTimestamp} />,
       },
-      [tableColumnInfo[3].id]: {
-        cell: <LazyActionMenu context={context} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[3].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,
@@ -230,12 +224,6 @@ export const GroupDetailsPage: FC = (props) => (
   <DetailsPage
     {...props}
     kind={referenceForModel(GroupModel)}
-    customActionMenu={(_kindObj, data: K8sResourceKind) => (
-      <LazyActionMenu
-        context={{ [referenceForModel(GroupModel)]: data }}
-        variant={ActionMenuVariant.DROPDOWN}
-      />
-    )}
     pages={[
       navFactory.details(GroupDetails),
       navFactory.editYaml(),

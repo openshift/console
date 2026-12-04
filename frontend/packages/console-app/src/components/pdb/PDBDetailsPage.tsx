@@ -7,10 +7,6 @@ import { DetailsItem } from '@console/internal/components/utils/details-item';
 import { ResourceSummary } from '@console/internal/components/utils/details-page';
 import { SectionHeading } from '@console/internal/components/utils/headings';
 import { navFactory } from '@console/internal/components/utils/horizontal-nav';
-import type { K8sModel, K8sResourceKind } from '@console/internal/module/k8s';
-import { referenceFor } from '@console/internal/module/k8s';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import type { PodDisruptionBudgetKind } from './types';
 
@@ -46,9 +42,6 @@ export const PodDisruptionBudgetDetailsPage: FC<PodDisruptionBudgetDetailsPagePr
   <DetailsPage
     {...props}
     kind={props.kind}
-    customActionMenu={(_kindObj: K8sModel, obj: K8sResourceKind) => (
-      <LazyActionMenu context={{ [referenceFor(obj)]: obj }} variant={ActionMenuVariant.DROPDOWN} />
-    )}
     pages={[
       navFactory.details(PodDisruptionBudgetDetails),
       navFactory.editYaml(),

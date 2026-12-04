@@ -10,6 +10,11 @@ Console, use `4.x.0-prerelease.n` packages.
 For older 1.x plugin SDK packages, refer to "OpenShift Console Versions vs SDK Versions"
 compatibility table in [Console dynamic plugins README](./README.md).
 
+## 5.2.0.prerelease.1 - TBD
+
+- Fixed Console discarding actions contributed via `console.action/resource-provider` and
+  `console.action/filter` on resource list and details pages ([CONSOLE-5143], [#17564])
+
 ## 5.1.0 - 2026-12-14
 
 > Initial release for OCP Console 5.1.
@@ -354,6 +359,7 @@ compatibility table in [Console dynamic plugins README](./README.md).
 [CONSOLE-5093]: https://issues.redhat.com/browse/CONSOLE-5093
 [CONSOLE-5108]: https://issues.redhat.com/browse/CONSOLE-5108
 [CONSOLE-5131]: https://issues.redhat.com/browse/CONSOLE-5131
+[CONSOLE-5143]: https://issues.redhat.com/browse/CONSOLE-5143
 [CONSOLE-5146]: https://issues.redhat.com/browse/CONSOLE-5146
 [CONSOLE-5273]: https://issues.redhat.com/browse/CONSOLE-5273
 [CONSOLE-5315]: https://issues.redhat.com/browse/CONSOLE-5315
@@ -475,3 +481,4 @@ compatibility table in [Console dynamic plugins README](./README.md).
 [#17439]: https://github.com/openshift/console/pull/17439
 [#17456]: https://github.com/openshift/console/pull/17456
 [#17462]: https://github.com/openshift/console/pull/17462
+[#17564]: https://github.com/openshift/console/pull/17564

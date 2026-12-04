@@ -21,17 +21,13 @@ import type {
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
 import { selectorToString } from '@console/dynamic-plugin-sdk/src/utils/k8s';
 import { getGroupVersionKindForModel } from '@console/dynamic-plugin-sdk/src/utils/k8s/k8s-ref';
-import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
-import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import { Timestamp } from '@console/shared/src/components/datetime/Timestamp';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { Status } from '@console/shared/src/components/status/Status';
 import { DASH } from '@console/shared/src/constants/ui';
 import { JobModel } from '../models';
 import type { JobKind, K8sResourceKind } from '../module/k8s';
-import { getJobTypeAndCompletions, referenceFor, referenceForModel } from '../module/k8s';
+import { getJobTypeAndCompletions, referenceForModel } from '../module/k8s';
 import { Conditions } from './conditions';
 import { ResourceEventStream } from './events';
 import { DetailsPage } from './factory/details';
@@ -77,7 +73,6 @@ const getDataViewRows: GetDataViewRows<JobKind> = (data, columns) =>
   data.map(({ obj }) => {
     const { name, namespace } = obj.metadata;
     const { type, completions } = getJobTypeAndCompletions(obj);
-    const context = { [referenceFor(obj)]: obj };
 
     const rowCells = {
       [tableColumnInfo[0].id]: {
@@ -107,12 +102,10 @@ const getDataViewRows: GetDataViewRows<JobKind> = (data, columns) =>
       [tableColumnInfo[6].id]: {
         cell: <Timestamp timestamp={obj.metadata.creationTimestamp} />,
       },
-      [tableColumnInfo[7].id]: {
-        cell: <LazyActionMenu context={context} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[7].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,
@@ -200,32 +193,17 @@ const JobDetails: FC<JobsDetailsProps> = ({ obj: job }) => {
 const JobPods: FC<JobPodsProps> = (props) => <PodsComponent {...props} showNodes />;
 
 const { details, pods, editYaml, events } = navFactory;
-const JobsDetailsPage: FC = (props) => {
-  const customActionMenu = (kindObj, obj) => {
-    const resourceKind = referenceForModel(kindObj);
-    const context = { [resourceKind]: obj };
-    return (
-      <ActionServiceProvider context={context}>
-        {({ actions, options, loaded }) =>
-          loaded && (
-            <ActionMenu actions={actions} options={options} variant={ActionMenuVariant.DROPDOWN} />
-          )
-        }
-      </ActionServiceProvider>
-    );
-  };
-  return (
-    <DetailsPage
-      {...props}
-      getResourceStatus={(job: JobKind) =>
-        job?.status ? job?.status?.conditions?.[0]?.type || 'In progress' : null
-      }
-      kind={kind}
-      customActionMenu={customActionMenu}
-      pages={[details(JobDetails), editYaml(), pods(JobPods), events(ResourceEventStream)]}
-    />
-  );
-};
+const JobsDetailsPage: FC = (props) => (
+  <DetailsPage
+    {...props}
+    getResourceStatus={(job: JobKind) =>
+      job?.status ? job?.status?.conditions?.[0]?.type || 'In progress' : null
+    }
+    kind={kind}
+    pages={[details(JobDetails), editYaml(), pods(JobPods), events(ResourceEventStream)]}
+  />
+);
+
 const useJobsColumns = (): {
   columns: ConsoleDataViewColumn<JobKind>[];
 } => {

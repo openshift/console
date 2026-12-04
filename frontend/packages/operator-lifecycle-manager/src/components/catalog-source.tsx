@@ -5,7 +5,7 @@ import * as _ from 'lodash';
 import { useTranslation } from 'react-i18next';
 import { useParams, useLocation } from 'react-router';
 import { ConsoleDataView } from '@console/app/src/components/data-view/ConsoleDataView';
-import type { K8sResourceKind, WatchK8sResultsObject } from '@console/dynamic-plugin-sdk';
+import type { WatchK8sResultsObject } from '@console/dynamic-plugin-sdk';
 import { PopoverStatus, StatusIconAndText, useAccessReview } from '@console/dynamic-plugin-sdk';
 import type {
   ConsoleDataViewProps,
@@ -27,10 +27,9 @@ import {
 import { useK8sWatchResources } from '@console/internal/components/utils/k8s-watch-hook';
 import i18n from '@console/internal/i18n';
 import { ConfigMapModel } from '@console/internal/models';
-import type { K8sKind, K8sModel } from '@console/internal/module/k8s';
+import type { K8sKind } from '@console/internal/module/k8s';
 import { referenceForModel, k8sPatch } from '@console/internal/module/k8s';
 import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import { withFallback } from '@console/shared/src/components/error/fallbacks/withFallback';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { DEFAULT_SOURCE_NAMESPACE } from '../const';
@@ -169,7 +168,6 @@ const CatalogSourceOperatorsPage: FC<CatalogSourceOperatorsPageProps> = (props) 
 );
 
 export const CatalogSourceDetailsPage: FC = (props) => {
-  const { t } = useTranslation('olm');
   const params = useParams();
 
   return (
@@ -178,15 +176,6 @@ export const CatalogSourceDetailsPage: FC = (props) => {
       helpAlert={<ClassicOperatorMigrationAlert />}
       namespace={params.ns}
       kind={referenceForModel(CatalogSourceModel)}
-      customActionMenu={(kindObj: K8sModel, obj: K8sResourceKind) => (
-        <LazyActionMenu
-          context={{
-            [referenceForModel(CatalogSourceModel)]: obj,
-          }}
-          variant={ActionMenuVariant.DROPDOWN}
-          label={t('Actions')}
-        />
-      )}
       name={params.name}
       pages={[
         navFactory.details(CatalogSourceDetails),

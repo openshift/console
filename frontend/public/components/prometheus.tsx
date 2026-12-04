@@ -6,11 +6,10 @@ import type {
   ConsoleDataViewColumn,
   GetDataViewRows,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
 import { DASH } from '@console/shared/src/constants/ui';
 import { PrometheusModel } from '../models';
 import type { K8sResourceKind } from '../module/k8s';
-import { referenceForModel, referenceFor } from '../module/k8s';
+import { referenceForModel } from '../module/k8s';
 import { ListPage } from './factory/list-page';
 import type { ListPageProps } from './factory/list-page';
 import { LabelList } from './utils/label-list';
@@ -30,8 +29,6 @@ const tableColumnInfo = [
 const getDataViewRows: GetDataViewRows<K8sResourceKind> = (data, columns) =>
   data.map(({ obj }) => {
     const { metadata, spec } = obj;
-    const resourceKind = referenceFor(obj);
-    const context = { [resourceKind]: obj };
 
     const rowCells = {
       [tableColumnInfo[0].id]: {
@@ -64,12 +61,10 @@ const getDataViewRows: GetDataViewRows<K8sResourceKind> = (data, columns) =>
           />
         ),
       },
-      [tableColumnInfo[5].id]: {
-        cell: <LazyActionMenu context={context} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[5].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,

@@ -35,7 +35,6 @@
   "A dry run checks migration requirements and shows planned changes without changing cluster resources.": "A dry run checks migration requirements and shows planned changes without changing cluster resources.",
   "A specific namespace on the cluster": "A specific namespace on the cluster",
   "A Subscription for this Operator already exists in Namespace \"{{namespace}}\"": "A Subscription for this Operator already exists in Namespace \"{{namespace}}\"",
-  "Actions": "Actions",
   "Add {{item}}": "Add {{item}}",
   "Add expression": "Add expression",
   "Add preferred": "Add preferred",

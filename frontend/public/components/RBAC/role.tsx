@@ -23,15 +23,13 @@ import type {
   ResourceFilters,
   WatchK8sResource,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import { Timestamp } from '@console/shared/src/components/datetime/Timestamp';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { ALL_NAMESPACES_KEY } from '@console/shared/src/constants/common';
 import { DASH } from '@console/shared/src/constants/ui';
 import { RoleModel, RoleBindingModel } from '../../models';
-import type { K8sKind, K8sModel, K8sResourceKind } from '../../module/k8s';
-import { referenceForModel, referenceFor } from '../../module/k8s';
+import type { K8sKind } from '../../module/k8s';
+import { referenceForModel } from '../../module/k8s';
 import { DetailsForKind } from '../default-resource';
 import { DetailsPage } from '../factory/details';
 import { MultiListPage } from '../factory/list-page';
@@ -69,12 +67,10 @@ const getDataViewRows: GetDataViewRows<RoleKind> = (data, columns) =>
           i18next.t('public~All namespaces')
         ),
       },
-      [tableColumnInfo[2].id]: {
-        cell: <LazyActionMenu context={{ [referenceFor(role)]: role }} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[2].id) return { id };
       const cell = rowCells[id]?.cell || null;
       const props = rowCells[id]?.props || undefined;
       return {
@@ -343,12 +339,6 @@ export const RolesDetailsPage: FC<{ kindObj: K8sKind }> = (props) => {
     <DetailsPage
       {...props}
       kind={referenceForModel(props.kindObj)}
-      customActionMenu={(_k8sObj: K8sModel, obj: K8sResourceKind) => (
-        <LazyActionMenu
-          context={{ [referenceForModel(props.kindObj)]: obj }}
-          variant={ActionMenuVariant.DROPDOWN}
-        />
-      )}
       pages={[
         navFactory.details(Details),
         navFactory.editYaml(),
@@ -372,12 +362,6 @@ export const ClusterRoleBindingsDetailsPage: FC<{ kindObj: K8sKind }> = (props) 
     <DetailsPage
       {...props}
       kind={referenceForModel(props.kindObj)}
-      customActionMenu={(_k8sObj: K8sModel, obj: K8sResourceKind) => (
-        <LazyActionMenu
-          context={{ [referenceForModel(props.kindObj)]: obj }}
-          variant={ActionMenuVariant.DROPDOWN}
-        />
-      )}
       pages={pages}
       breadcrumbsFor={() => getBreadcrumbs(RoleBindingModel, props.kindObj, location)}
     />

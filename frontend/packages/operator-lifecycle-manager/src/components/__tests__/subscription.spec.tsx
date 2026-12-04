@@ -349,7 +349,8 @@ describe('SubscriptionDetailsPage', () => {
 
     expect(detailsPageProps.kind).toEqual(referenceForModel(SubscriptionModel));
     expect(detailsPageProps.pages).toHaveLength(2);
-    expect(detailsPageProps.customActionMenu).toBeDefined();
+    // No local menu: the heading renders the extension actions for Subscription.
+    expect(detailsPageProps.customActionMenu).toBeUndefined();
     expect(detailsPageProps.resources).toEqual([
       {
         kind: referenceForModel(PackageManifestModel),

@@ -22,7 +22,6 @@ import {
   useK8sWatchResource,
   useK8sWatchResources,
 } from '@console/internal/components/utils/k8s-watch-hook';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import PaneBodyGroup from '@console/shared/src/components/layout/PaneBodyGroup';
 import { DASH } from '@console/shared/src/constants/ui';
@@ -43,7 +42,6 @@ import {
 } from '../models';
 import type {
   K8sKind,
-  K8sResourceKind,
   MachineDeploymentKind,
   MachineSetKind,
   MachineKind,
@@ -395,12 +393,10 @@ const getDataViewRows = (
       [tableColumnInfo[5].id]: {
         cell: <MemoryCell obj={obj} />,
       },
-      [tableColumnInfo[6].id]: {
-        cell: <LazyActionMenu context={{ [kindRef]: obj }} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[6].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,
@@ -546,9 +542,6 @@ export const MachineSetDetailsPage: FC<MachineSetDetailsPageProps> = (props) => 
   <DetailsPage
     {...props}
     kind={props.kind || machineSetReference}
-    customActionMenu={(_kindObj: K8sKind, obj: K8sResourceKind) => (
-      <LazyActionMenu context={{ [referenceFor(obj) || machineSetReference]: obj }} />
-    )}
     pages={[
       navFactory.details(MachineSetDetails),
       navFactory.editYaml(),
