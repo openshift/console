@@ -1,6 +1,7 @@
 import type { PluginStore } from '@openshift/dynamic-plugin-sdk';
 import { consoleLogger } from '@openshift/dynamic-plugin-sdk';
 import * as _ from 'lodash';
+import { installReactCompatShim } from '@console/dynamic-plugin-sdk/src/runtime/plugin-react-compat';
 import {
   initSharedScope,
   getSharedScope,
@@ -118,6 +119,10 @@ export const initConsolePlugins = _.once((pluginStore: PluginStore) => {
         // Expose webpack share scope object for debugging
         window.pluginSharedScope = scope;
       }
+
+      // Redirect plugin-bundled React 17/18 module code to the shared React modules,
+      // must be installed before any dynamic plugin scripts are loaded
+      installReactCompatShim();
     })
     .then(() => {
       // Load all dynamic (remote) plugins
