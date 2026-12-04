@@ -207,6 +207,49 @@ describe('ResourceBulkActionMenu', () => {
     expect(screen.getByRole('button', { name: 'Actions' })).toBeDisabled();
   });
 
+  it('does not hit max update depth when bulk providers return fresh arrays on each hook run', async () => {
+    const user = userEvent.setup();
+    // Fresh array/action identities per invocation: without the per-uid
+    // resolver callback cache, each menu state update re-renders the
+    // resolvers, re-runs these hooks and re-reports the value, looping.
+    const bulkProviderA = (): [Action[], boolean, undefined] => [
+      [{ id: 'bulk-a', label: 'Bulk action A', cta: jest.fn() }],
+      true,
+      undefined,
+    ];
+    const bulkProviderB = (): [Action[], boolean, undefined] => [
+      [{ id: 'bulk-b', label: 'Bulk action B', cta: jest.fn() }],
+      true,
+      undefined,
+    ];
+    const makeProvider = (uid: string, bulkProvider: () => [Action[], boolean, undefined]) =>
+      ({
+        type: 'console.action/resource-provider',
+        pluginName: 'test-plugin',
+        uid,
+        properties: {
+          model: { version: 'v1', kind: 'Pod' },
+          provider: () => [[], true, undefined],
+          bulkProvider,
+        },
+      }) as MenuExtension;
+
+    renderMenu(
+      [{ id: 'clear', label: 'Clear selection', cta: jest.fn() }],
+      [
+        makeProvider('bulk-a', bulkProviderA),
+        makeProvider('bulk-b', bulkProviderB),
+        makeGroup('manage', 'Manage pods'),
+      ],
+    );
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Actions' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+
+    expect(screen.getByRole('menuitem', { name: 'Bulk action A' })).toBeVisible();
+    expect(screen.getByRole('menuitem', { name: 'Bulk action B' })).toBeVisible();
+  });
+
   it('keeps generic table actions available without a resource-model context', async () => {
     const user = userEvent.setup();
     renderMenu(

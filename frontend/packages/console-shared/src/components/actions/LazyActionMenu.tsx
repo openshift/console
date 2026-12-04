@@ -1,5 +1,5 @@
 import type { RefObject, ComponentProps, FC } from 'react';
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { Menu, Popper, MenuContent, MenuList } from '@patternfly/react-core';
 import * as _ from 'lodash';
 import type { Action } from '@console/dynamic-plugin-sdk';
@@ -26,6 +26,12 @@ const LazyMenuRenderer: FC<LazyMenuRendererProps> = ({
   toggleRef,
   ...restProps
 }) => {
+  // The wrapper div reports (re)mounts via its ref so that Popper re-runs its
+  // [showPopper, popperRef] effect for menus that mount while already open;
+  // PatternFly's Menu requires an object ref for keyboard navigation.
+  const [menuNode, setMenuNode] = useState<HTMLDivElement | null>(null);
+  const popperRef = useMemo(() => ({ current: menuNode }), [menuNode]);
+
   useEffect(() => {
     // Check access after loading actions from service over a kebab to minimize flicker when opened.
     // This depends on `checkAccess` being memoized.
@@ -39,16 +45,26 @@ const LazyMenuRenderer: FC<LazyMenuRendererProps> = ({
   }, [actions]);
 
   const menu = (
-    <Menu ref={menuRef} containsFlyout onSelect={restProps.onClick}>
-      <MenuContent data-test-id="action-items" data-test="action-items">
-        <MenuList>
-          <ActionMenuContent {...restProps} />
-        </MenuList>
-      </MenuContent>
-    </Menu>
+    <div ref={setMenuNode}>
+      <Menu ref={menuRef} containsFlyout onSelect={restProps.onClick}>
+        <MenuContent data-test-id="action-items" data-test="action-items">
+          <MenuList>
+            <ActionMenuContent {...restProps} />
+          </MenuList>
+        </MenuContent>
+      </Menu>
+    </div>
   );
 
-  return <Popper triggerRef={toggleRef} popper={menu} placement="bottom-end" isVisible={isOpen} />;
+  return (
+    <Popper
+      triggerRef={toggleRef}
+      popper={menu}
+      popperRef={popperRef}
+      placement="bottom-end"
+      isVisible={isOpen}
+    />
+  );
 };
 
 export const LazyActionMenu: FC<LazyActionMenuProps> = ({

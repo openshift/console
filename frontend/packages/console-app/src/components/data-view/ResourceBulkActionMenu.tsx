@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useResolvedExtensions } from '@console/dynamic-plugin-sdk/src/api/useResolvedExtensions';
 import type {
@@ -27,6 +27,8 @@ type ResourceBulkActionMenuProps = BulkResourceActionContext & {
   selectedCount: number;
   selectionKey: string;
 };
+
+const noop = () => {};
 
 /** Combines table actions with bulk providers for a single resource model. */
 export const ResourceBulkActionMenu: FC<ResourceBulkActionMenuProps> = ({
@@ -89,6 +91,36 @@ export const ResourceBulkActionMenu: FC<ResourceBulkActionMenuProps> = ({
     },
     [selectionKey],
   );
+  // Cache per-provider resolved callbacks so the resolvers receive stable props
+  // and are not re-rendered (re-running their provider hooks) when this menu
+  // re-renders due to its own state updates. Keyed with selectionKey because
+  // the callbacks close over the current selection's onActionsResolved.
+  const resolverCallbacksRef = useRef(new Map<string, (value: Action[]) => void>());
+  // Drop cached callbacks of previous selections; they are stale and would
+  // otherwise accumulate for the lifetime of the data view
+  const prevSelectionKeyRef = useRef(selectionKey);
+  // eslint-disable-next-line react-hooks-js/refs -- render-phase cache invalidation for the current selection, mirroring the loaderRef pattern in AsyncComponent
+  if (prevSelectionKeyRef.current !== selectionKey) {
+    // eslint-disable-next-line react-hooks-js/refs -- tracks the selection whose callbacks are cached
+    prevSelectionKeyRef.current = selectionKey;
+    // eslint-disable-next-line react-hooks-js/refs -- synchronously drops stale callbacks so new ones are created for the current selection and the cache stays bounded
+    resolverCallbacksRef.current.clear();
+  }
+  const getOnValueResolved = useCallback(
+    (uid: string) => {
+      const cacheKey = `${uid}:${selectionKey}`;
+      let cb = resolverCallbacksRef.current.get(cacheKey);
+      if (!cb) {
+        cb = (value: Action[]) => onActionsResolved(uid, value);
+        resolverCallbacksRef.current.set(cacheKey, cb);
+      }
+      return cb;
+    },
+    [onActionsResolved, selectionKey],
+  );
+  const onValueError = useCallback((error: unknown) => {
+    console.warn('Could not load bulk resource actions', error);
+  }, []);
   const actions = useMemo(() => {
     const seen = new Set<string>();
     const actionsByProvider =
@@ -125,14 +157,15 @@ export const ResourceBulkActionMenu: FC<ResourceBulkActionMenuProps> = ({
   return (
     <>
       {selectedCount > 0 &&
+        // eslint-disable-next-line react-hooks-js/refs -- reads the cached stable callback for this uid; the cache is append-only and does not affect rendering
         providers.map(({ uid, properties }) => (
           <ActionsHookResolver
             key={`${uid}:${selectionKey}`}
             scope={scope}
             useValue={properties.bulkProvider}
-            onValueResolved={(value) => onActionsResolved(uid, value)}
-            onValueError={(error) => console.warn('Could not load bulk resource actions', error)}
-            onContextChange={() => {}}
+            onValueResolved={getOnValueResolved(uid)}
+            onValueError={onValueError}
+            onContextChange={noop}
           />
         ))}
       {(Boolean(localActions?.length) || providers.length > 0) && (
