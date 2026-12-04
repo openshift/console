@@ -99,13 +99,13 @@ const CreateHelmChartRepositoryFormEditor: FC<CreateHelmChartRepositoryFormEdito
             {
               label: t('Namespaced scoped  (ProjectHelmChartRepository)'),
               value: 'ProjectHelmChartRepository',
-              children: t('Add Helm Chart Repository in the selected namespace.'),
+              children: t('Add Helm chart repository in the selected namespace.'),
               isChecked: formData.scope === 'ProjectHelmChartRepository',
             },
             {
               label: t('Cluster scoped (HelmChartRepository)'),
               value: 'HelmChartRepository',
-              children: t('Add Helm Chart Repository at the cluster level and in all namespaces.'),
+              children: t('Add Helm chart repository at the cluster level and in all namespaces.'),
               isChecked: formData.scope === 'HelmChartRepository',
             },
           ]}
@@ -115,7 +115,7 @@ const CreateHelmChartRepositoryFormEditor: FC<CreateHelmChartRepositoryFormEdito
         type={TextInputTypes.text}
         name="formData.repoName"
         label={t('Name')}
-        helpText={!existingRepo ? t('A unique name for the Helm Chart repository.') : null}
+        helpText={!existingRepo ? t('A unique name for the Helm chart repository.') : null}
         isDisabled={!!existingRepo}
         required
         data-test="repo-name"
@@ -124,26 +124,26 @@ const CreateHelmChartRepositoryFormEditor: FC<CreateHelmChartRepositoryFormEdito
         type={TextInputTypes.text}
         name="formData.repoDisplayName"
         label={t('Display name')}
-        helpText={t('A display name for the Helm Chart repository.')}
+        helpText={t('A display name for the Helm chart repository.')}
         data-test="repo-display-name"
       />
       <InputField
         type={TextInputTypes.text}
         name="formData.repoDescription"
         label={t('Description')}
-        helpText={t('A description for the Helm Chart repository.')}
+        helpText={t('A description for the Helm chart repository.')}
         data-test="repo-description"
       />
       <CheckboxField
         name="formData.disabled"
-        label={t('Disable usage of the repo in the software catalog.')}
+        label={t('Disable this repository in the software catalog')}
         data-test="repo-disabled"
       />
       <InputField
         type={TextInputTypes.text}
         name="formData.repoUrl"
         label={t('URL')}
-        helpText={t('Helm Chart repository URL.')}
+        helpText={t('Helm chart repository URL.')}
         required
         data-test="repo-url"
       />
@@ -166,7 +166,7 @@ const CreateHelmChartRepositoryFormEditor: FC<CreateHelmChartRepositoryFormEdito
         <FormSection>
           <p className="pf-v6-c-form__helper-text">
             {t(
-              'Add credentials and custom certificate authority (CA) certificates to connect to a private Helm Chart repository.',
+              'Add credentials and custom certificate authority (CA) certificates to connect to a private Helm chart repository.',
             )}
           </p>
           <ResourceDropdownField

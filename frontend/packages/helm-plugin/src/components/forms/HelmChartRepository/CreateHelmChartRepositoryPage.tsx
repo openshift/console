@@ -51,7 +51,7 @@ const CreateHelmChartRepositoryPage: FC = () => {
   const renderForm = () => (
     <>
       <DocumentTitle>
-        {isEditForm ? t('Edit Helm Chart Repository') : t('Create Helm Chart Repository')}
+        {isEditForm ? t('Edit Helm chart repository') : t('Create Helm chart repository')}
       </DocumentTitle>
       <CreateHelmChartRepository
         showScopeType={canCreateHCR && canCreatePHCR}

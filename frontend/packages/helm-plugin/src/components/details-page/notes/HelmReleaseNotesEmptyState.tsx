@@ -12,7 +12,7 @@ const HelmReleaseNotesEmptyState: FC = () => {
       titleText={<>{t('No release notes available')}</>}
       variant={EmptyStateVariant.full}
     >
-      <EmptyStateBody>{t('Release notes are not available for this Helm Chart.')}</EmptyStateBody>
+      <EmptyStateBody>{t('Release notes are not available for this Helm chart.')}</EmptyStateBody>
     </EmptyState>
   );
 };
