@@ -12,6 +12,9 @@ compatibility table in [Console dynamic plugins README](./README.md).
 
 ## 5.2.0.prerelease.1 - TBD
 
+- `ActionServiceProvider` re-runs action provider hooks only when the `context` prop object identity
+  changes; consumers that mutate a scope in place must pass a new context object for the mutation to
+  be re-read ([CONSOLE-5509], [#17469])
 - Fixed Console discarding actions contributed via `console.action/resource-provider` and
   `console.action/filter` on resource list and details pages ([CONSOLE-5143], [#17564])
 
@@ -369,6 +372,7 @@ compatibility table in [Console dynamic plugins README](./README.md).
 [CONSOLE-5415]: https://issues.redhat.com/browse/CONSOLE-5415
 [CONSOLE-5424]: https://issues.redhat.com/browse/CONSOLE-5424
 [CONSOLE-5438]: https://issues.redhat.com/browse/CONSOLE-5438
+[CONSOLE-5509]: https://issues.redhat.com/browse/CONSOLE-5509
 [CONSOLE-5560]: https://issues.redhat.com/browse/CONSOLE-5560
 [CONSOLE-5527]: https://issues.redhat.com/browse/CONSOLE-5527
 [CONSOLE-5571]: https://issues.redhat.com/browse/CONSOLE-5571
@@ -481,4 +485,5 @@ compatibility table in [Console dynamic plugins README](./README.md).
 [#17439]: https://github.com/openshift/console/pull/17439
 [#17456]: https://github.com/openshift/console/pull/17456
 [#17462]: https://github.com/openshift/console/pull/17462
+[#17469]: https://github.com/openshift/console/pull/17469
 [#17564]: https://github.com/openshift/console/pull/17564
