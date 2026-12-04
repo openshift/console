@@ -82,7 +82,7 @@ const swcLoaderOptions = ({ reactCompiler = false } = {}): SwcLoaderOptions => (
         development: REACT_REFRESH,
         refresh: REACT_REFRESH,
       },
-      ...(reactCompiler ? { reactCompiler: { target: '18' } } : {}),
+      ...(reactCompiler ? { reactCompiler: { target: '19' } } : {}),
     },
     target: 'es2021',
   },
