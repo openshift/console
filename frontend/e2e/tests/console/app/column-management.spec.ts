@@ -98,32 +98,51 @@ test.describe('Pods column management', { tag: ['@admin'] }, () => {
     await expect.poll(() => getColumnWidth('ready')).toBeGreaterThan(defaultReadyWidth);
     const resizedReadyWidth = await getColumnWidth('ready');
 
+    // Persisted widths load asynchronously; allow 30s as in ListPage.verifyColumnResizing.
     await reorderStatusAfterReady();
     await expectColumnBefore('ready', 'status');
-    await expect.poll(() => getColumnWidth('status')).toBeCloseTo(resizedStatusWidth, 0);
-    await expect.poll(() => getColumnWidth('ready')).toBeCloseTo(resizedReadyWidth, 0);
+    await expect
+      .poll(() => getColumnWidth('status'), { timeout: 30_000 })
+      .toBeCloseTo(resizedStatusWidth, 0);
+    await expect
+      .poll(() => getColumnWidth('ready'), { timeout: 30_000 })
+      .toBeCloseTo(resizedReadyWidth, 0);
 
     await setColumnShown('Ready', false);
     await expect(getColumnHeader('ready')).toBeHidden();
-    await expect.poll(() => getColumnWidth('status')).toBeCloseTo(resizedStatusWidth, 0);
+    await expect
+      .poll(() => getColumnWidth('status'), { timeout: 30_000 })
+      .toBeCloseTo(resizedStatusWidth, 0);
 
     await setColumnShown('Ready', true);
     await expectColumnBefore('ready', 'status');
-    await expect.poll(() => getColumnWidth('status')).toBeCloseTo(resizedStatusWidth, 0);
-    await expect.poll(() => getColumnWidth('ready')).toBeCloseTo(resizedReadyWidth, 0);
+    await expect
+      .poll(() => getColumnWidth('status'), { timeout: 30_000 })
+      .toBeCloseTo(resizedStatusWidth, 0);
+    await expect
+      .poll(() => getColumnWidth('ready'), { timeout: 30_000 })
+      .toBeCloseTo(resizedReadyWidth, 0);
 
     await page.getByTestId('reset-column-widths').click();
-    await expect.poll(() => getColumnWidth('status')).toBeCloseTo(defaultStatusWidth, 0);
-    await expect.poll(() => getColumnWidth('ready')).toBeCloseTo(defaultReadyWidth, 0);
+    await expect
+      .poll(() => getColumnWidth('status'), { timeout: 30_000 })
+      .toBeCloseTo(defaultStatusWidth, 0);
+    await expect
+      .poll(() => getColumnWidth('ready'), { timeout: 30_000 })
+      .toBeCloseTo(defaultReadyWidth, 0);
     await expectColumnBefore('ready', 'status');
 
     await resizeColumn('status');
     const widthBeforeRestoringDefaults = await getColumnWidth('status');
     await restoreDefaults();
     await expectColumnBefore('status', 'ready');
-    await expect.poll(() => getColumnWidth('status')).toBeCloseTo(widthBeforeRestoringDefaults, 0);
+    await expect
+      .poll(() => getColumnWidth('status'), { timeout: 30_000 })
+      .toBeCloseTo(widthBeforeRestoringDefaults, 0);
 
     await page.getByTestId('reset-column-widths').click();
-    await expect.poll(() => getColumnWidth('status')).toBeCloseTo(defaultStatusWidth, 0);
+    await expect
+      .poll(() => getColumnWidth('status'), { timeout: 30_000 })
+      .toBeCloseTo(defaultStatusWidth, 0);
   });
 });

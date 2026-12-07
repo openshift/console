@@ -97,7 +97,14 @@ export class ListPage extends BasePage {
 
     await this.robustClick(this.page.getByTestId('reset-column-widths'));
     // The reset also persists user settings asynchronously.
-    await expect.poll(getWidth, { timeout: 30_000 }).toBeLessThanOrEqual(initialWidth + 4);
+    const maxResetWidth = initialWidth + 4;
+    // One-sided tolerance: widths up to maxResetWidth poll as 0; any excess rounds up to >= 1.
+    await expect
+      .poll(async () => Math.max(0, Math.ceil((await getWidth()) - maxResetWidth)), {
+        message: `${columnId} column px over the ${maxResetWidth}px reset cap`,
+        timeout: 30_000,
+      })
+      .toBeCloseTo(0, 0);
   }
 
   getCell(resourceName: string, cellName = 'name'): Locator {
