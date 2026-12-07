@@ -73,12 +73,8 @@ export class ListPage extends BasePage {
       exact: true,
     });
     const header = this.dataViewTable.getByRole('columnheader').filter({ has: resizeButton });
-    // style.minWidth can be empty after a column-width reset.
-    const getWidth = () =>
-      header.evaluate((el: HTMLElement) => {
-        const w = parseFloat(el.style.minWidth);
-        return Number.isNaN(w) ? el.getBoundingClientRect().width : w;
-      });
+    // Measure the rendered width so every phase uses the same source.
+    const getWidth = () => header.evaluate((el: HTMLElement) => el.getBoundingClientRect().width);
 
     await this.robustClick(this.page.getByTestId('reset-column-widths'));
     const initialWidth = await getWidth();
