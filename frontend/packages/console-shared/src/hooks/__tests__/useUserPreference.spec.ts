@@ -966,3 +966,440 @@ describe('useUserPreference', () => {
     expect(consoleMock).toHaveBeenCalledTimes(0);
   });
 });
+
+describe('useUserPreference ConfigMap write ordering', () => {
+  interface PendingPatch {
+    key: string;
+    value: string;
+    resolve: (configMap: ConfigMapKind) => void;
+    reject: (error: Error) => void;
+  }
+
+  const KEY = 'console.key';
+  let pendingPatches: PendingPatch[];
+
+  const configMapAt = (
+    resourceVersion: string | undefined,
+    data: { [key: string]: string },
+    base: ConfigMapKind = emptyConfigMap,
+  ): ConfigMapKind => ({
+    ...base,
+    metadata: { ...base.metadata, resourceVersion },
+    data,
+  });
+
+  const takePatch = (value: string): PendingPatch => {
+    const index = pendingPatches.findIndex((patch) => patch.value === JSON.stringify(value));
+    if (index < 0) {
+      throw new Error(
+        `No pending PATCH for ${value}; pending: ${pendingPatches.map((patch) => patch.value)}`,
+      );
+    }
+    return pendingPatches.splice(index, 1)[0];
+  };
+
+  const acknowledge = (value: string, configMap: ConfigMapKind) =>
+    act(async () => {
+      takePatch(value).resolve(configMap);
+    });
+
+  const fail = (value: string) =>
+    act(async () => {
+      takePatch(value).reject(new Error('update failed'));
+    });
+
+  const acknowledgeAll = async (resourceVersion: number, data: { [key: string]: string }) => {
+    let version = resourceVersion;
+    let current = data;
+    while (pendingPatches.length) {
+      const patch = pendingPatches.shift();
+      version += 1;
+      current = { ...current, [patch.key]: patch.value };
+      const configMap = configMapAt(String(version), current);
+      // eslint-disable-next-line no-await-in-loop
+      await act(async () => {
+        patch.resolve(configMap);
+      });
+    }
+  };
+
+  const renderWithWatch = <TResult>(initial: ConfigMapKind, hook: () => TResult) => {
+    useK8sWatchResourceMock.mockReturnValue([initial, true, null]);
+    const view = renderHookWithRealUserSettings(hook);
+    const deliver = (configMap: ConfigMapKind) => {
+      useK8sWatchResourceMock.mockReturnValue([configMap, true, null]);
+      view.rerender();
+    };
+    return { ...view, deliver };
+  };
+
+  const renderSynced = (initial: ConfigMapKind) =>
+    renderWithWatch(initial, () => useUserPreference<string>(KEY, 'default', true));
+
+  beforeEach(() => {
+    pendingPatches = [];
+    updateConfigMapMock.mockImplementation(
+      (_configMap: ConfigMapKind, key: string, value: string) =>
+        new Promise<ConfigMapKind>((resolve, reject) => {
+          pendingPatches.push({ key, value, resolve, reject });
+        }),
+    );
+  });
+
+  afterEach(() => {
+    window.sessionStorage.clear();
+  });
+
+  it('keeps a pending or acknowledged value over lagging watch deliveries until the watch reaches it', async () => {
+    const { result, deliver } = renderSynced(configMapAt('7', { [KEY]: '"v0"' }));
+
+    act(() => {
+      result.current[1]('v1');
+    });
+    deliver(configMapAt('8', { [KEY]: '"v0"' }));
+    expect(result.current[0]).toBe('v1');
+
+    await acknowledge('v1', configMapAt('10', { [KEY]: '"v1"' }));
+    // Resource version '9' is older than '10' even though it sorts after it as a string.
+    deliver(configMapAt('9', { [KEY]: '"v0"' }));
+    expect(result.current[0]).toBe('v1');
+
+    deliver(configMapAt('10', { [KEY]: '"v1"' }));
+    expect(result.current[0]).toBe('v1');
+    deliver(configMapAt('11', { [KEY]: '"remote"' }));
+    expect(result.current[0]).toBe('remote');
+    expect(consoleMock).toHaveBeenCalledTimes(0);
+  });
+
+  it('applies a newer remote value when the watch coalesces past the acknowledged version', async () => {
+    const { result, deliver } = renderSynced(configMapAt('10', { [KEY]: '"v0"' }));
+
+    act(() => {
+      result.current[1]('v1');
+    });
+    await acknowledge('v1', configMapAt('12', { [KEY]: '"v1"' }));
+    deliver(configMapAt('14', { [KEY]: '"remote"' }));
+
+    expect(result.current[0]).toBe('remote');
+  });
+
+  it('does not release a repeated value on an older delivery that happens to match it', async () => {
+    const { result, deliver } = renderSynced(configMapAt('10', { [KEY]: '"a"' }));
+
+    act(() => {
+      result.current[1]('b');
+    });
+    await acknowledge('b', configMapAt('11', { [KEY]: '"b"' }));
+    act(() => {
+      result.current[1]('a');
+    });
+    await acknowledge('a', configMapAt('12', { [KEY]: '"a"' }));
+
+    deliver(configMapAt('10', { [KEY]: '"a"' }));
+    deliver(configMapAt('11', { [KEY]: '"b"' }));
+    expect(result.current[0]).toBe('a');
+
+    deliver(configMapAt('12', { [KEY]: '"a"' }));
+    deliver(configMapAt('13', { [KEY]: '"c"' }));
+    expect(result.current[0]).toBe('c');
+  });
+
+  it('chains functional updates issued before a re-render into the persisted value', async () => {
+    type Widths = Record<string, Record<string, number>>;
+    const { result } = renderWithWatch(configMapAt('10', {}), () =>
+      useUserPreference<Widths>(KEY, undefined, true),
+    );
+
+    act(() => {
+      const setWidths = result.current[1];
+      setWidths((previous) => ({ ...previous, pods: { ...previous?.pods, status: 110 } }));
+      setWidths((previous) => ({ ...previous, pods: { ...previous?.pods, status: 130 } }));
+      setWidths((previous) => ({ ...previous, pods: { ...previous?.pods, ready: 200 } }));
+    });
+
+    const expected = { pods: { status: 130, ready: 200 } };
+    expect(result.current[0]).toEqual(expected);
+    await acknowledgeAll(10, {});
+    expect(result.current[0]).toEqual(expected);
+    const sentValues = updateConfigMapMock.mock.calls.map(([, , value]) => JSON.parse(value));
+    expect(sentValues[sentValues.length - 1]).toEqual(expected);
+  });
+
+  it('sends at most one PATCH per key at a time and then sends the newest value', async () => {
+    const { result } = renderSynced(configMapAt('10', { [KEY]: '"v0"' }));
+
+    act(() => {
+      result.current[1]('v1');
+    });
+    act(() => {
+      result.current[1]('v2');
+    });
+    act(() => {
+      result.current[1]('v3');
+    });
+    expect(updateConfigMapMock).toHaveBeenCalledTimes(1);
+
+    await acknowledge('v1', configMapAt('11', { [KEY]: '"v1"' }));
+    expect(updateConfigMapMock.mock.calls.map(([, , value]) => value)).toEqual(['"v1"', '"v3"']);
+    await acknowledge('v3', configMapAt('12', { [KEY]: '"v3"' }));
+    expect(result.current[0]).toBe('v3');
+  });
+
+  it('keeps writes and remote updates of unrelated keys independent', () => {
+    const { result, deliver } = renderWithWatch(
+      configMapAt('10', { 'console.a': '"a0"', 'console.b': '"b0"', 'console.c': '"c0"' }),
+      () => ({
+        a: useUserPreference<string>('console.a', 'da', true),
+        b: useUserPreference<string>('console.b', 'db', true),
+        c: useUserPreference<string>('console.c', 'dc', true),
+      }),
+    );
+
+    act(() => {
+      result.current.a[1]('a1');
+    });
+    act(() => {
+      result.current.b[1]('b1');
+    });
+    expect(pendingPatches.map(({ key }) => key)).toEqual(['console.a', 'console.b']);
+
+    deliver(configMapAt('11', { 'console.a': '"a0"', 'console.b': '"b0"', 'console.c': '"c2"' }));
+    expect(result.current.a[0]).toBe('a1');
+    expect(result.current.b[0]).toBe('b1');
+    expect(result.current.c[0]).toBe('c2');
+  });
+
+  it('does not roll back newer intent when an older write fails', async () => {
+    const { result } = renderSynced(configMapAt('10', { [KEY]: '"v0"' }));
+
+    act(() => {
+      result.current[1]('v1');
+    });
+    act(() => {
+      result.current[1]('v2');
+    });
+    await fail('v1');
+    expect(result.current[0]).toBe('v2');
+
+    await acknowledge('v2', configMapAt('11', { [KEY]: '"v2"' }));
+    expect(result.current[0]).toBe('v2');
+  });
+
+  it('rolls back to the latest durable value when the newest write fails', async () => {
+    const { result } = renderWithWatch(configMapAt('10', { [KEY]: '"v0"' }), () => ({
+      writer: useUserPreference<string>(KEY, 'default', true),
+      observer: useUserPreference<string>(KEY, 'default', true),
+    }));
+
+    act(() => {
+      result.current.writer[1]('v1');
+    });
+    act(() => {
+      result.current.writer[1]('v2');
+    });
+    await fail('v1');
+    await fail('v2');
+
+    expect(result.current.writer[0]).toBe('v0');
+    expect(result.current.observer).toEqual(['v0', expect.any(Function), true]);
+  });
+
+  it('rolls back to a remote value received while the failed write was pending', async () => {
+    const { result, deliver } = renderSynced(configMapAt('10', { [KEY]: '"v0"' }));
+
+    act(() => {
+      result.current[1]('v1');
+    });
+    deliver(configMapAt('13', { [KEY]: '"remote"' }));
+    await fail('v1');
+
+    expect(result.current[0]).toBe('remote');
+  });
+
+  it('rolls back to an acknowledged value and keeps it over lagging deliveries when the newest write fails', async () => {
+    const { result, deliver } = renderSynced(configMapAt('9', { [KEY]: '"v0"' }));
+
+    act(() => {
+      result.current[1]('v1');
+    });
+    act(() => {
+      result.current[1]('v2');
+    });
+    await acknowledge('v1', configMapAt('11', { [KEY]: '"v1"' }));
+    await fail('v2');
+    expect(result.current[0]).toBe('v1');
+
+    deliver(configMapAt('10', { [KEY]: '"v0"' }));
+    expect(result.current[0]).toBe('v1');
+
+    deliver(configMapAt('11', { [KEY]: '"v1"' }));
+    deliver(configMapAt('12', { [KEY]: '"remote"' }));
+    expect(result.current[0]).toBe('remote');
+  });
+
+  it('does not let an older PATCH response replace a newer watched value before a queued write fails', async () => {
+    const { result, deliver } = renderSynced(configMapAt('10', { [KEY]: '"v0"' }));
+
+    act(() => {
+      result.current[1]('v1');
+    });
+    act(() => {
+      result.current[1]('v2');
+    });
+    // The watch reports a later change before the HTTP response for the first write arrives.
+    deliver(configMapAt('13', { [KEY]: '"remote"' }));
+    await acknowledge('v1', configMapAt('12', { [KEY]: '"v1"' }));
+    await fail('v2');
+    expect(result.current[0]).toBe('remote');
+
+    deliver(configMapAt('14', { [KEY]: '"newer"' }));
+    expect(result.current[0]).toBe('newer');
+  });
+
+  it('shows the newest watched value once a write is acknowledged after the watch has moved on', async () => {
+    const { result, deliver } = renderSynced(configMapAt('10', { [KEY]: '"v0"' }));
+
+    act(() => {
+      result.current[1]('v1');
+    });
+    deliver(configMapAt('12', { [KEY]: '"v1"' }));
+    deliver(configMapAt('13', { [KEY]: '"remote"' }));
+    await acknowledge('v1', configMapAt('12', { [KEY]: '"v1"' }));
+
+    expect(result.current[0]).toBe('remote');
+  });
+
+  it('ignores replays of an older ConfigMap without locking out later deliveries', async () => {
+    const { result, deliver } = renderWithWatch(
+      configMapAt('10', { [KEY]: '"v0"', 'console.other': '"o0"' }),
+      () => ({
+        value: useUserPreference<string>(KEY, 'default', true),
+        other: useUserPreference<string>('console.other', 'default', true),
+      }),
+    );
+
+    act(() => {
+      result.current.value[1]('v1');
+    });
+    await acknowledge('v1', configMapAt('12', { [KEY]: '"v1"', 'console.other': '"o0"' }));
+    deliver(configMapAt('12', { [KEY]: '"v1"', 'console.other': '"o0"' }));
+
+    deliver(configMapAt('11', { [KEY]: '"v0"', 'console.other': '"stale"' }));
+    expect(result.current.value[0]).toBe('v1');
+    expect(result.current.other[0]).toBe('o0');
+
+    // A delivery without a resource version is applied but does not move the version floor.
+    deliver(configMapAt(undefined, { [KEY]: '"v1"', 'console.other': '"o2"' }));
+    expect(result.current.other[0]).toBe('o2');
+    deliver(configMapAt('11', { [KEY]: '"v0"', 'console.other': '"stale"' }));
+    expect(result.current.value[0]).toBe('v1');
+    expect(result.current.other[0]).toBe('o2');
+
+    deliver(configMapAt('13', { [KEY]: '"v3"', 'console.other': '"o3"' }));
+    expect(result.current.value[0]).toBe('v3');
+    expect(result.current.other[0]).toBe('o3');
+  });
+
+  it.each([
+    ['fails', (value: string) => fail(value)],
+    [
+      'succeeds',
+      (value: string) => acknowledge(value, configMapAt('11', { [KEY]: JSON.stringify(value) })),
+    ],
+  ])(
+    'does not let a ConfigMap write that %s affect the backend used after impersonation starts',
+    async (_outcome, settle) => {
+      window.sessionStorage.setItem(
+        'console-user-settings-imposter',
+        JSON.stringify({ [KEY]: 'impersonated' }),
+      );
+      const { result, rerender } = renderSynced(configMapAt('10', { [KEY]: '"v0"' }));
+
+      act(() => {
+        result.current[1]('v1');
+      });
+      act(() => {
+        result.current[1]('v2');
+      });
+      useSelectorMock.mockImplementation((selector) =>
+        selector({
+          sdkCore: {
+            user: { uid: 'foo', username: 'testuser' },
+            impersonate: { name: 'imposter' },
+          },
+        }),
+      );
+      rerender();
+      expect(result.current[0]).toBe('impersonated');
+
+      await settle('v1');
+      expect(result.current[0]).toBe('impersonated');
+      expect(updateConfigMapMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('binds writes to the current user when the settings identity changes', async () => {
+    const otherUserConfigMap: ConfigMapKind = {
+      ...emptyConfigMap,
+      metadata: {
+        ...emptyConfigMap.metadata,
+        // SHA-256 of 'otheruser'
+        name: 'user-settings-85983730a08a1a33f5191e1e7b735c03a02d8f6da1114c0f5badfe7443c15592',
+      },
+    };
+    const { result, rerender, deliver } = renderSynced(configMapAt('10', { [KEY]: '"a0"' }));
+
+    act(() => {
+      result.current[1]('a1');
+    });
+    useSelectorMock.mockImplementation((selector) =>
+      selector({ sdkCore: { user: { uid: 'bar', username: 'otheruser' } } }),
+    );
+    rerender();
+    // The watch still reports the previous user's ConfigMap until the new one loads.
+    expect(result.current[2]).toBe(false);
+
+    act(() => {
+      result.current[1]('early');
+    });
+    expect(updateConfigMapMock).toHaveBeenCalledTimes(1);
+    expect(result.current[0]).toBe('early');
+
+    await fail('a1');
+    expect(result.current[0]).toBe('early');
+
+    deliver(configMapAt('20', { [KEY]: '"b0"' }, otherUserConfigMap));
+    await waitFor(() => {
+      expect(result.current).toEqual(['b0', expect.any(Function), true]);
+    });
+    act(() => {
+      result.current[1]('b1');
+    });
+    expect(updateConfigMapMock).toHaveBeenCalledTimes(2);
+    expect(updateConfigMapMock.mock.calls[1][0].metadata.name).toBe(
+      otherUserConfigMap.metadata.name,
+    );
+  });
+
+  it('does not apply a stale failed write to the value of a different key', async () => {
+    useK8sWatchResourceMock.mockReturnValue([
+      configMapAt('10', { 'console.one': '"one"', 'console.two': '"two"' }),
+      true,
+      null,
+    ]);
+    const { result, rerender } = renderHook(
+      ({ prefKey }: { prefKey: string }) => useUserPreference<string>(prefKey, 'default', false),
+      { wrapper, initialProps: { prefKey: 'console.one' } },
+    );
+    expect(result.current[0]).toBe('one');
+
+    act(() => {
+      result.current[1]('one-new');
+    });
+    rerender({ prefKey: 'console.two' });
+    expect(result.current[0]).toBe('two');
+
+    await fail('one-new');
+    expect(result.current[0]).toBe('two');
+  });
+});
