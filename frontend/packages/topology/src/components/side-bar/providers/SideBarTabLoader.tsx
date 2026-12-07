@@ -18,8 +18,11 @@ const SideBarTabLoader: FC<SideBarTabLoaderProps> = ({ element, children }) => {
     return children([], false);
   }
 
+  const extensionsKey = tabSectionExtensions.map(({ id }) => id).join(',');
+
   return (
     <SideBarTabHookResolver
+      key={extensionsKey}
       element={element}
       tabExtensions={tabExtensions}
       tabSectionExtensions={tabSectionExtensions}
