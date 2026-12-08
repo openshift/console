@@ -241,7 +241,7 @@ const CatalogTypesConfiguration: FC<{ readonly: boolean }> = ({ readonly }) => {
     fuzzy(input.toLocaleLowerCase(), option.props.title.toLocaleLowerCase());
 
   return (
-    <FormSection title={t('Software Catalog')} data-test="catalog-types form-section">
+    <FormSection title={t('Software catalog')} data-test="catalog-types form-section">
       <FormHelperText>
         {t(
           'Another option to customize and standardize your development process. As an admin, you can disable the complete Software Catalog, or individual sub-catalogs (available as Types in the Software Catalog). Also here the "Search" and "Topology" will still show such resources.',

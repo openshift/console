@@ -390,7 +390,7 @@ const DisabledPopover: FC<DisabledPopoverProps> = ({ operatorHub, sourceName }) 
     >
       <p>
         {t(
-          'Operators provided by this source will not appear in Software Catalog and any Operators installed from this source will not receive updates until this source is re-enabled.',
+          'Operators provided by this source will not appear in software catalog and any Operators installed from this source will not receive updates until this source is re-enabled.',
         )}
       </p>
       {canPatchOperatorHub && (

@@ -177,16 +177,14 @@ const useDefaultSamples = (): Record<GroupVersionKind, Sample[]> => {
       },
       {
         title: t('Add a link to the application menu'),
-        description: t(
-          'The application menu appears in the masthead below the 9x9 grid icon. Application menu links can include an optional image and section heading.',
-        ),
+        description: t('Application menu links can include an optional image and section heading.'),
         id: 'cl-application-menu',
         targetResource: getTargetResource(ConsoleLinkModel),
       },
       {
         title: t('Add a link to the namespace dashboard'),
         description: t(
-          'Namespace dashboard links appear on the project dashboard and namespace details pages in a section called "Launcher". Namespace dashboard links can optionally be restricted to a specific namespace or namespaces.',
+          'Namespace dashboard links display in the Launcher section of the project dashboard and namespace details pages. You can restrict them to specific namespaces.',
         ),
         id: 'cl-namespace-dashboard',
         targetResource: getTargetResource(ConsoleLinkModel),
@@ -194,7 +192,7 @@ const useDefaultSamples = (): Record<GroupVersionKind, Sample[]> => {
       {
         title: t('Add a link to the contact mail'),
         description: t(
-          'The contact mail link appears in the user menu below the username. The link will open the default email client with the email address filled in.',
+          'The contact mail link opens the default email client with the email address filled in',
         ),
         id: 'cl-contact-mail',
         targetResource: getTargetResource(ConsoleLinkModel),
@@ -204,7 +202,7 @@ const useDefaultSamples = (): Record<GroupVersionKind, Sample[]> => {
       {
         title: t('Add catalog categories'),
         description: t(
-          'Provides a list of default categories which are shown in the Software Catalog. The categories must be added below customization developerCatalog.',
+          'Provides a list of default categories which are shown in the software catalog. The categories must be added below customization developerCatalog.',
         ),
         id: 'devcatalog-categories',
         snippet: true,
@@ -247,7 +245,7 @@ const useDefaultSamples = (): Record<GroupVersionKind, Sample[]> => {
       {
         title: t('Add sub-catalog types'),
         description: t(
-          'Provides a list of all the available sub-catalog types which are shown in the Software Catalog. The types must be added below spec customization developerCatalog',
+          'Provides a list of all the available subcatalog types which are shown in the software catalog. The types must be added below spec customization developerCatalog',
         ),
         id: 'devcatalog-types',
         snippet: true,

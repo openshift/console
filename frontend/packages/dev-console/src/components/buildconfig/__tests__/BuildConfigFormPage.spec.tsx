@@ -95,7 +95,7 @@ describe('BuildConfigFormPage', () => {
     renderWithProviders(<BuildConfigFormPage />);
     expect(screen.queryByText('Create BuildConfig')).toBeFalsy();
     expect(await screen.findByText('Edit BuildConfig')).toBeVisible();
-    expect(await screen.findByText('Configure via:')).toBeVisible();
+    expect(await screen.findByText('Configure with:')).toBeVisible();
     expect(await screen.findByText('Form view')).toBeVisible();
     expect(await screen.findByText('YAML view')).toBeVisible();
     expect(await screen.findByRole('button', { name: 'Save' })).toBeVisible();

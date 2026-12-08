@@ -23,7 +23,9 @@ export const ErrorBoundaryFallbackPage: FC<ErrorBoundaryFallbackProps> = (props)
   return (
     <ErrorState
       titleText={t('Something wrong happened')}
-      defaultBodyText={t('An error occurred. Please try again.')}
+      defaultBodyText={t(
+        'An error occurred. Reload the page. If the problem continues, view the error details and contact your cluster administrator.',
+      )}
       bodyText={props.errorMessage}
       headingLevel="h1"
       customFooter={
