@@ -1,3 +1,5 @@
+'use no memo';
+
 import { useMemo, useRef } from 'react';
 import type { Extension, LoadedExtension } from '@openshift/dynamic-plugin-sdk';
 import { dynamicPluginNames } from './allowed-plugins';

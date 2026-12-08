@@ -22,7 +22,6 @@ import type {
   ConsoleDataViewColumn,
   GetDataViewRows,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
 import { Timestamp } from '@console/shared/src/components/datetime/Timestamp';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { DASH } from '@console/shared/src/constants/ui';
@@ -172,12 +171,10 @@ const getDataViewRows: GetDataViewRows<MachineConfigKind> = (data, columns) =>
       [tableColumnInfo[4].id]: {
         cell: <Timestamp timestamp={obj.metadata.creationTimestamp} />,
       },
-      [tableColumnInfo[5].id]: {
-        cell: <LazyActionMenu context={{ [machineConfigReference]: obj }} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[5].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,

@@ -18,7 +18,6 @@ import type {
   ConsoleDataViewColumn,
   GetDataViewRows,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import PaneBodyGroup from '@console/shared/src/components/layout/PaneBodyGroup';
 import { DASH } from '@console/shared/src/constants/ui';
@@ -168,7 +167,12 @@ const ControlPlaneMachineSetDetails: FC<ControlPlaneMachineSetDetailsProps> = ({
 };
 
 const MachineTabPage: FC<MachineTabPageProps> = ({ obj }) => (
-  <MachinePage namespace={obj.metadata.namespace} showTitle={false} selector={obj.spec.selector} />
+  <MachinePage
+    namespace={obj.metadata.namespace}
+    showTitle={false}
+    selector={obj.spec.selector}
+    matchClusterAPI={false}
+  />
 );
 
 const pages = [
@@ -280,12 +284,10 @@ const getDataViewRows: GetDataViewRows<ControlPlaneMachineSetKind> = (data, colu
       [tableColumnInfo[4].id]: {
         cell: obj.spec?.state || DASH,
       },
-      [tableColumnInfo[5].id]: {
-        cell: <LazyActionMenu context={{ [controlPlaneMachineSetReference]: obj }} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[5].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,

@@ -16,9 +16,6 @@ import * as _ from 'lodash';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { PodDisruptionBudgetField } from '@console/app/src/components/pdb/PodDisruptionBudgetField';
-import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import Dashboard from '@console/shared/src/components/dashboard/Dashboard';
 import { Timestamp } from '@console/shared/src/components/datetime/Timestamp';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
@@ -31,13 +28,12 @@ import type {
   K8sResourceKindReference,
   PodKind,
 } from '../module/k8s';
-import { referenceForModel } from '../module/k8s';
 import {
   getContainerRestartCount,
   getContainerState,
   getContainerStatus,
 } from '../module/k8s/container';
-import { getRestartPolicyLabel, podPhase } from '../module/k8s/pods';
+import { getPrimaryUDNPodIPs, getRestartPolicyLabel, podPhase } from '../module/k8s/pods';
 import { Conditions } from './conditions';
 import { ResourceEventStream } from './events';
 import { DetailsPage } from './factory/details';
@@ -307,6 +303,7 @@ export const PodDetailsList: FC<PodDetailsListProps> = ({ pod }) => {
   const { t } = useTranslation('public');
   const moreThanOnePodIPs = pod.status?.podIPs?.length > 1;
   const moreThanOneHostIPs = pod.status?.hostIPs?.length > 1;
+  const primaryUDNPodIPs = getPrimaryUDNPodIPs(pod);
   return (
     <DescriptionList>
       <DescriptionListGroup>
@@ -332,6 +329,16 @@ export const PodDetailsList: FC<PodDetailsListProps> = ({ pod }) => {
           ? pod.status?.podIPs?.map((podIP) => podIP.ip).join(', ') || ''
           : pod.status?.podIP || ''}
       </DetailsItem>
+      {primaryUDNPodIPs && (
+        <DetailsItem
+          label={t('Primary UDN IP', { count: primaryUDNPodIPs.length })}
+          description={t(
+            'This pod\'s IP on its namespace\'s primary user-defined network. "Pod IP" above is the cluster default network address, used only for kubelet health checks.',
+          )}
+        >
+          {primaryUDNPodIPs.join(', ')}
+        </DetailsItem>
+      )}
       <DetailsItem
         label={moreThanOneHostIPs ? t('Host IPs') : t('Host IP')}
         obj={pod}
@@ -488,24 +495,10 @@ export const PodConnectLoader: FC<PodConnectLoaderProps> = ({
 );
 export const PodsDetailsPage: FC<PodDetailsPageProps> = (props) => {
   const prometheusIsAvailable = usePrometheusGate();
-  const customActionMenu = (kindObj, obj) => {
-    const resourceKind = referenceForModel(kindObj);
-    const context = { [resourceKind]: obj };
-    return (
-      <ActionServiceProvider context={context}>
-        {({ actions, options, loaded }) =>
-          loaded && (
-            <ActionMenu actions={actions} options={options} variant={ActionMenuVariant.DROPDOWN} />
-          )
-        }
-      </ActionServiceProvider>
-    );
-  };
   return (
     <DetailsPage
       {...props}
       getResourceStatus={podPhase}
-      customActionMenu={customActionMenu}
       pages={[
         navFactory.details(Details),
         ...(prometheusIsAvailable ? [navFactory.metrics(PodMetrics)] : []),

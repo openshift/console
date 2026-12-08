@@ -137,7 +137,8 @@ describe('NodeDetailsPage', () => {
 
     const call = DetailsPage.mock.calls[0][0];
     expect(typeof call.getResourceStatus).toBe('function');
-    expect(typeof call.customActionMenu).toBe('function');
+    // No local menu: the heading renders the extension actions for nodes.
+    expect(call.customActionMenu).toBeUndefined();
     expect(typeof call.pagesFor).toBe('function');
   });
 });

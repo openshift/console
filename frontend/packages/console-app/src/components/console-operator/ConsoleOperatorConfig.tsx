@@ -1,11 +1,12 @@
 import type { FC, ComponentProps } from 'react';
-import { useLocation } from 'react-router';
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocation, useNavigate } from 'react-router';
+import { useAccessReview } from '@console/dynamic-plugin-sdk/src';
 import { breadcrumbsForGlobalConfig } from '@console/internal/components/cluster-settings/global-config';
 import { DetailsForKind } from '@console/internal/components/default-resource';
 import { DetailsPage } from '@console/internal/components/factory';
 import { navFactory } from '@console/internal/components/utils/horizontal-nav';
-import type { KebabAction } from '@console/internal/components/utils/kebab';
-import { asAccessReview } from '@console/internal/components/utils/rbac';
 import { ConsoleOperatorConfigModel } from '@console/internal/models';
 import type { K8sResourceKindReference } from '@console/internal/module/k8s';
 import { referenceForModel } from '@console/internal/module/k8s';
@@ -17,6 +18,29 @@ const consoleOperatorConfigReference: K8sResourceKindReference = referenceForMod
 
 export const ConsoleOperatorConfigDetailsPage: FC<ComponentProps<typeof DetailsPage>> = (props) => {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { t } = useTranslation('console-app');
+
+  // The heading shows the button only to users who can patch the Console resource.
+  const [canCustomize] = useAccessReview({
+    group: ConsoleOperatorConfigModel.apiGroup,
+    resource: ConsoleOperatorConfigModel.plural,
+    verb: 'patch',
+    name: 'cluster',
+  });
+
+  const buttonActions = useMemo(
+    () =>
+      canCustomize
+        ? [
+            () => ({
+              callback: () => navigate('/cluster-configuration'),
+              label: t('Customize'),
+            }),
+          ]
+        : [],
+    [canCustomize, navigate, t],
+  );
 
   const pages = [
     navFactory.details(DetailsForKind),
@@ -32,27 +56,12 @@ export const ConsoleOperatorConfigDetailsPage: FC<ComponentProps<typeof DetailsP
     },
   ];
 
-  const menuActions: KebabAction[] = [
-    () => ({
-      // t('console-app~Customize')
-      labelKey: 'console-app~Customize',
-      labelKind: { kind: ConsoleOperatorConfigModel.kind },
-      dataTest: `Customize`,
-      href: '/cluster-configuration',
-      accessReview: asAccessReview(
-        ConsoleOperatorConfigModel,
-        { spec: { name: 'cluster' } },
-        'patch',
-      ),
-    }),
-  ];
-
   return (
     <DetailsPage
       {...props}
       kind={consoleOperatorConfigReference}
       pages={pages}
-      menuActions={menuActions}
+      buttonActions={buttonActions}
       breadcrumbsFor={() =>
         breadcrumbsForGlobalConfig(ConsoleOperatorConfigModel.label, location.pathname)
       }

@@ -19,13 +19,11 @@ import type {
   GetDataViewRows,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
 import type { Action } from '@console/dynamic-plugin-sdk/src/lib-core';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import PaneBodyGroup from '@console/shared/src/components/layout/PaneBodyGroup';
 import { DASH } from '@console/shared/src/constants/ui';
 import { MachineConfigPoolModel } from '../models';
-import type { K8sModel, K8sResourceCondition, MachineConfigPoolKind } from '../module/k8s';
+import type { K8sResourceCondition, MachineConfigPoolKind } from '../module/k8s';
 import {
   K8sResourceConditionStatus,
   MachineConfigPoolConditionType,
@@ -272,17 +270,7 @@ const MachineConfigPoolUpdateStatus: FC<MachineConfigPoolUpdateStatusProps> = ({
 };
 
 export const MachineConfigPoolDetailsPage: FC<any> = (props) => (
-  <DetailsPage
-    {...props}
-    kind={machineConfigPoolReference}
-    customActionMenu={(k8sObj: K8sModel, obj: MachineConfigPoolKind) => (
-      <LazyActionMenu
-        context={{ [machineConfigPoolReference]: obj }}
-        variant={ActionMenuVariant.DROPDOWN}
-      />
-    )}
-    pages={pages}
-  />
+  <DetailsPage {...props} kind={machineConfigPoolReference} pages={pages} />
 );
 
 const tableColumnInfo = [
@@ -359,12 +347,10 @@ const getDataViewRows: GetDataViewRows<MachineConfigPoolKind, Action[]> = (data,
       [tableColumnInfo[3].id]: {
         cell: <MachineConfigPoolUpdateStatus obj={obj} />,
       },
-      [tableColumnInfo[4].id]: {
-        cell: <LazyActionMenu context={{ [machineConfigPoolReference]: obj }} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[4].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,

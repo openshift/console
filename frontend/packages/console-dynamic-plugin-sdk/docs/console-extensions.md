@@ -95,7 +95,7 @@ ActionFilter can be used to filter an action
 
 | Name | Value Type | Optional | Description |
 | ---- | ---------- | -------- | ----------- |
-| `contextId` | `string` | no | The context ID helps to narrow the scope of contributed actions to a particular area of the application. Ex - topology, helm |
+| `contextId` | `string` | no | The context ID of the menu whose actions should be filtered, using the same values as<br/>`console.action/provider`. A filter registered against a resource context ID such as<br/>`apps~v1~Deployment` sees every action in that menu, including the ones Console itself<br/>contributes, so a plugin can hide a built-in action by returning false for its `id`.<br/><br/>When more than one filter is registered for a context ID, an action is kept if any of<br/>them returns true. |
 | `filter` | `CodeRef<(scope: any, action: Action) => boolean>` | no | A function which will filter actions based on some conditions.<br/>scope: The scope in which actions should be provided for.<br/>In a `ConsoleDataView` bulk menu, filters matching the resource model are evaluated<br/>for each matching selected resource. Every resource must pass at least one matching<br/>filter for the action to remain visible. Scope is one resource, not the bulk context.<br/>Note: hook may be required if we want to remove the ModifyCount action from a deployment with HPA |
 
 ---
@@ -128,8 +128,8 @@ ActionProvider contributes a hook that returns list of actions for specific cont
 
 | Name | Value Type | Optional | Description |
 | ---- | ---------- | -------- | ----------- |
-| `contextId` | `string` | no | The context ID helps to narrow the scope of contributed actions to a particular area of the application. Ex - topology, helm |
-| `provider` | `CodeRef<ExtensionHook<Action[]>>` | no | A react hook which returns actions for the given scope.<br/>If contextId = `resource` then the scope will always be a K8s resource object |
+| `contextId` | `string` | no | Narrows the scope of contributed actions to a particular area of the application.<br/>A resource's kebab and Actions menus use its `group~version~Kind` reference, with `core`<br/>standing in for the core group, e.g. `apps~v1~Deployment` or `core~v1~Pod`; prefer<br/>`console.action/resource-provider` to target a resource by its model. Other context IDs<br/>name an area of the UI, e.g. `topology-actions` or `helm-actions`. |
+| `provider` | `CodeRef<ExtensionHook<Action[]>>` | no | A react hook which returns actions for the given scope.<br/>The scope is whatever the menu passed for this context ID, which for a resource menu is<br/>the K8s resource object. |
 
 ---
 
@@ -246,8 +246,7 @@ This extension allows plugins to contribute a new type of catalog item. For exam
 | `catalogDescription` | `string \| CodeRef<ComponentType>` | yes | Description for the type specific catalog. |
 | `typeDescription` | `string` | yes | Description for the catalog item type. |
 | `sortFilterGroups` | `boolean` | yes | Determine if filter groups should be sorted alphabetically. Defaults to true. |
-| `sortWeight` | `number` | yes | Ordering weight for this type in the catalog's type list. The console sorts types from<br/>lowest to highest weight, and then alphabetically by title, so a higher weight places<br/>the type lower in the list. Defaults to 0. |
-| `filters` | `CatalogItemAttribute[]` | yes | Custom filters specific to the catalog item. Set a filter's `filterType` to `radio` for<br/>single selection, or omit it for multiselect checkboxes. |
+| `filters` | `CatalogItemAttribute[]` | yes | Custom filters specific to the catalog item. |
 | `groupings` | `CatalogItemAttribute[]` | yes | Custom groupings specific to the catalog item. |
 
 ---
@@ -263,7 +262,7 @@ This extension allows plugins to contribute extra metadata like custom filters o
 | Name | Value Type | Optional | Description |
 | ---- | ---------- | -------- | ----------- |
 | `type` | `string` | no | Type for the catalog item. |
-| `filters` | `CatalogItemAttribute[]` | yes | Custom filters specific to the catalog item. Set a filter's `filterType` to `radio` for<br/>single selection, or omit it for multiselect checkboxes. |
+| `filters` | `CatalogItemAttribute[]` | yes | Custom filters specific to the catalog item. |
 | `groupings` | `CatalogItemAttribute[]` | yes | Custom groupings specific to the catalog item. |
 
 ---

@@ -19,18 +19,15 @@ import type {
   ConsoleDataViewColumn,
   GetDataViewRows,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
+import { selectorToString } from '@console/dynamic-plugin-sdk/src/utils/k8s';
 import { getGroupVersionKindForModel } from '@console/dynamic-plugin-sdk/src/utils/k8s/k8s-ref';
-import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
-import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import { Timestamp } from '@console/shared/src/components/datetime/Timestamp';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { Status } from '@console/shared/src/components/status/Status';
 import { DASH } from '@console/shared/src/constants/ui';
 import { JobModel } from '../models';
 import type { JobKind, K8sResourceKind } from '../module/k8s';
-import { getJobTypeAndCompletions, referenceFor, referenceForModel } from '../module/k8s';
+import { getJobTypeAndCompletions, referenceForModel } from '../module/k8s';
 import { Conditions } from './conditions';
 import { ResourceEventStream } from './events';
 import { DetailsPage } from './factory/details';
@@ -44,6 +41,7 @@ import { SectionHeading } from './utils/headings';
 import { PodsComponent, navFactory } from './utils/horizontal-nav';
 import { LabelList } from './utils/label-list';
 import { ResourceLink } from './utils/resource-link';
+import { Selector } from './utils/selector';
 import { LoadingBox } from './utils/status-box';
 
 const kind = referenceForModel(JobModel);
@@ -52,6 +50,7 @@ const tableColumnInfo = [
   { id: 'name' },
   { id: 'namespace' },
   { id: 'labels' },
+  { id: 'selector' },
   { id: 'completions' },
   { id: 'type' },
   { id: 'created' },
@@ -74,7 +73,6 @@ const getDataViewRows: GetDataViewRows<JobKind> = (data, columns) =>
   data.map(({ obj }) => {
     const { name, namespace } = obj.metadata;
     const { type, completions } = getJobTypeAndCompletions(obj);
-    const context = { [referenceFor(obj)]: obj };
 
     const rowCells = {
       [tableColumnInfo[0].id]: {
@@ -93,20 +91,21 @@ const getDataViewRows: GetDataViewRows<JobKind> = (data, columns) =>
         cell: <LabelList kind={kind} labels={obj.metadata.labels} />,
       },
       [tableColumnInfo[3].id]: {
-        cell: <Completions obj={obj} completions={completions} />,
+        cell: <Selector selector={obj.spec.selector} namespace={namespace} />,
       },
       [tableColumnInfo[4].id]: {
-        cell: type,
+        cell: <Completions obj={obj} completions={completions} />,
       },
       [tableColumnInfo[5].id]: {
-        cell: <Timestamp timestamp={obj.metadata.creationTimestamp} />,
+        cell: type,
       },
       [tableColumnInfo[6].id]: {
-        cell: <LazyActionMenu context={context} />,
+        cell: <Timestamp timestamp={obj.metadata.creationTimestamp} />,
       },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[7].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,
@@ -194,32 +193,17 @@ const JobDetails: FC<JobsDetailsProps> = ({ obj: job }) => {
 const JobPods: FC<JobPodsProps> = (props) => <PodsComponent {...props} showNodes />;
 
 const { details, pods, editYaml, events } = navFactory;
-const JobsDetailsPage: FC = (props) => {
-  const customActionMenu = (kindObj, obj) => {
-    const resourceKind = referenceForModel(kindObj);
-    const context = { [resourceKind]: obj };
-    return (
-      <ActionServiceProvider context={context}>
-        {({ actions, options, loaded }) =>
-          loaded && (
-            <ActionMenu actions={actions} options={options} variant={ActionMenuVariant.DROPDOWN} />
-          )
-        }
-      </ActionServiceProvider>
-    );
-  };
-  return (
-    <DetailsPage
-      {...props}
-      getResourceStatus={(job: JobKind) =>
-        job?.status ? job?.status?.conditions?.[0]?.type || 'In progress' : null
-      }
-      kind={kind}
-      customActionMenu={customActionMenu}
-      pages={[details(JobDetails), editYaml(), pods(JobPods), events(ResourceEventStream)]}
-    />
-  );
-};
+const JobsDetailsPage: FC = (props) => (
+  <DetailsPage
+    {...props}
+    getResourceStatus={(job: JobKind) =>
+      job?.status ? job?.status?.conditions?.[0]?.type || 'In progress' : null
+    }
+    kind={kind}
+    pages={[details(JobDetails), editYaml(), pods(JobPods), events(ResourceEventStream)]}
+  />
+);
+
 const useJobsColumns = (): {
   columns: ConsoleDataViewColumn<JobKind>[];
 } => {
@@ -245,8 +229,19 @@ const useJobsColumns = (): {
         },
       },
       {
-        title: t('Completions'),
+        title: t('Pod selector'),
         id: tableColumnInfo[3].id,
+        sort: (data, direction) =>
+          data.sort(
+            sortResourceByValue(direction, (obj) => selectorToString(obj.spec?.selector ?? {})),
+          ),
+        props: {
+          modifier: 'nowrap' as const,
+        },
+      },
+      {
+        title: t('Completions'),
+        id: tableColumnInfo[4].id,
         sort: (data, direction) =>
           data.sort(sortResourceByValue<JobKind>(direction, sorts.jobCompletionsSucceeded)),
         props: {
@@ -255,7 +250,7 @@ const useJobsColumns = (): {
       },
       {
         title: t('Type'),
-        id: tableColumnInfo[4].id,
+        id: tableColumnInfo[5].id,
         sort: (data, direction) =>
           data.sort(sortResourceByValue<JobKind>(direction, sorts.jobType)),
         props: {
@@ -264,13 +259,13 @@ const useJobsColumns = (): {
       },
       {
         title: t('Created'),
-        id: tableColumnInfo[5].id,
+        id: tableColumnInfo[6].id,
         sort: 'metadata.creationTimestamp',
         props: {
           modifier: 'nowrap' as const,
         },
       },
-      { type: 'actions' as const, id: tableColumnInfo[6].id },
+      { type: 'actions' as const, id: tableColumnInfo[7].id },
     ],
     [t],
   );

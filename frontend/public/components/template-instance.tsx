@@ -21,7 +21,6 @@ import type {
   RowProps,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
 import { getGroupVersionKindForModel } from '@console/dynamic-plugin-sdk/src/utils/k8s/k8s-ref';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { Status } from '@console/shared/src/components/status/Status';
 import { DASH } from '@console/shared/src/constants/ui';
@@ -67,12 +66,10 @@ const getTemplateInstanceDataViewRows = (
       [tableColumnInfo[2].id]: {
         cell: <Status status={status} />,
       },
-      [tableColumnInfo[3].id]: {
-        cell: <LazyActionMenu context={{ [templateInstanceReference]: obj }} />,
-      },
     };
 
     return tableColumns.map(({ id }) => {
+      if (id === tableColumnInfo[3].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,

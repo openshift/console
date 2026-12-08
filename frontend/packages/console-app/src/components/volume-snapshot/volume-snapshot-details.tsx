@@ -22,10 +22,7 @@ import {
   VolumeSnapshotClassModel,
 } from '@console/internal/models';
 import type { VolumeSnapshotKind } from '@console/internal/module/k8s';
-import { referenceFor, referenceForModel } from '@console/internal/module/k8s';
-import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
+import { referenceForModel } from '@console/internal/module/k8s';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { Status } from '@console/shared/src/components/status/Status';
 import { FLAGS } from '@console/shared/src/constants/common';
@@ -125,27 +122,7 @@ export const VolumeSnapshotDetailsPage: FC<DetailsPageProps> = (props) => {
     editYaml(),
     events(ResourceEventStream),
   ];
-  const customActionMenu = (_, obj: VolumeSnapshotKind) => {
-    const resourceKind = referenceFor(obj);
-    const context = { [resourceKind]: obj };
-    return (
-      <ActionServiceProvider context={context}>
-        {({ actions, options, loaded }) =>
-          loaded && (
-            <ActionMenu actions={actions} options={options} variant={ActionMenuVariant.DROPDOWN} />
-          )
-        }
-      </ActionServiceProvider>
-    );
-  };
-  return (
-    <DetailsPage
-      {...props}
-      customActionMenu={customActionMenu}
-      getResourceStatus={snapshotStatus}
-      pages={pages}
-    />
-  );
+  return <DetailsPage {...props} getResourceStatus={snapshotStatus} pages={pages} />;
 };
 
 type DetailsProps = {

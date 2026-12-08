@@ -8,10 +8,16 @@ import type { AccessReviewResourceAttributes, K8sResourceCommon } from './consol
 export type ActionProvider = Extension<
   'console.action/provider',
   {
-    /** The context ID helps to narrow the scope of contributed actions to a particular area of the application. Ex - topology, helm */
-    contextId: string | 'resource';
+    /** Narrows the scope of contributed actions to a particular area of the application.
+     * A resource's kebab and Actions menus use its `group~version~Kind` reference, with `core`
+     * standing in for the core group, e.g. `apps~v1~Deployment` or `core~v1~Pod`; prefer
+     * `console.action/resource-provider` to target a resource by its model. Other context IDs
+     * name an area of the UI, e.g. `topology-actions` or `helm-actions`.
+     */
+    contextId: string;
     /** A react hook which returns actions for the given scope.
-     * If contextId = `resource` then the scope will always be a K8s resource object
+     * The scope is whatever the menu passed for this context ID, which for a resource menu is
+     * the K8s resource object.
      * */
     provider: CodeRef<ExtensionHook<Action[]>>;
   }
@@ -73,8 +79,15 @@ export type ActionGroup = Extension<
 export type ActionFilter = Extension<
   'console.action/filter',
   {
-    /** The context ID helps to narrow the scope of contributed actions to a particular area of the application. Ex - topology, helm */
-    contextId: string | 'resource';
+    /** The context ID of the menu whose actions should be filtered, using the same values as
+     * `console.action/provider`. A filter registered against a resource context ID such as
+     * `apps~v1~Deployment` sees every action in that menu, including the ones Console itself
+     * contributes, so a plugin can hide a built-in action by returning false for its `id`.
+     *
+     * When more than one filter is registered for a context ID, an action is kept if any of
+     * them returns true.
+     */
+    contextId: string;
     /** A function which will filter actions based on some conditions.
      * scope: The scope in which actions should be provided for.
      * In a `ConsoleDataView` bulk menu, filters matching the resource model are evaluated

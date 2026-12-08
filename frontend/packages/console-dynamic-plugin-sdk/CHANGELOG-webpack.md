@@ -10,14 +10,23 @@ Console, use `4.x.0-prerelease.n` packages.
 For older 1.x plugin SDK packages, refer to "OpenShift Console Versions vs SDK Versions"
 compatibility table in [Console dynamic plugins README](./README.md).
 
-## 5.1.0-prerelease.2 - TBD
+## 5.1.0 - 2026-12-14
 
-- Add `react-dom` and `react/jsx-runtime` to Console provided shared modules ([CONSOLE-5571],
-  [#17462])
-- `ConsoleRemotePlugin` uses `meta/shared-modules.json` to validate shared module dependencies
-  ([CONSOLE-5065], [#17439])
+> Initial release for OCP Console 5.1.
+
+- **Deprecated**: following Console provided shared modules are deprecated: `redux`, `react-redux`
+  and `redux-thunk`. These are planned to be removed from the Console provided shared module list.
+  Plugins may continue to use these modules to manage their own state. ([CONSOLE-5576], [#17507])
 - **Deprecated**: `ConsoleRemotePlugin` shared dynamic module option `modulePaths` is now
   deprecated, prefer using `baseDir` ([CONSOLE-5065], [#17439])
+- Add `react-dom` and `react/jsx-runtime` to Console provided shared modules ([CONSOLE-5571],
+  [#17462])
+- Add `ConsoleRemotePlugin` option `baseDir` to support multi-plugin builds ([OCPBUGS-111520],
+  [#17002])
+- `ConsoleRemotePlugin` uses `meta/shared-modules.json` to validate shared module dependencies
+  ([CONSOLE-5065], [#17439])
+- Expand PatternFly CSS package list to include `@patternfly/patternfly` ([#17029])
+- Warn when the plugin has a direct dependency on PatternFly CSS packages ([#17029])
 
 ## 5.1.0-prerelease.1 - 2026-10-16
 
@@ -191,6 +200,7 @@ compatibility table in [Console dynamic plugins README](./README.md).
 [CONSOLE-5135]: https://issues.redhat.com/browse/CONSOLE-5135
 [CONSOLE-5423]: https://issues.redhat.com/browse/CONSOLE-5423
 [CONSOLE-5571]: https://issues.redhat.com/browse/CONSOLE-5571
+[CONSOLE-5576]: https://issues.redhat.com/browse/CONSOLE-5576
 [OCPBUGS-30762]: https://issues.redhat.com/browse/OCPBUGS-30762
 [OCPBUGS-30824]: https://issues.redhat.com/browse/OCPBUGS-30824
 [OCPBUGS-31901]: https://issues.redhat.com/browse/OCPBUGS-31901
@@ -241,8 +251,10 @@ compatibility table in [Console dynamic plugins README](./README.md).
 [#16752]: https://github.com/openshift/console/pull/16752
 [#16978]: https://github.com/openshift/console/pull/16978
 [#17002]: https://github.com/openshift/console/pull/17002
+[#17029]: https://github.com/openshift/console/pull/17029
 [#17140]: https://github.com/openshift/console/pull/17140
 [#17259]: https://github.com/openshift/console/pull/17259
 [#17318]: https://github.com/openshift/console/pull/17318
 [#17439]: https://github.com/openshift/console/pull/17439
 [#17462]: https://github.com/openshift/console/pull/17462
+[#17507]: https://github.com/openshift/console/pull/17507

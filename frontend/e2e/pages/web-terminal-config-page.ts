@@ -15,20 +15,7 @@ export class WebTerminalConfigPage extends BasePage {
   async navigateToWebTerminalConfig(): Promise<void> {
     await this.goTo('/k8s/cluster/operator.openshift.io~v1~Console/cluster');
     await this.waitForLoadingComplete(10_000);
-    const customizeButton = this.page.getByRole('button', { name: 'Customize' });
-    // eslint-disable-next-line eslint-js/no-restricted-syntax
-    await customizeButton
-      .first()
-      .waitFor({ state: 'visible', timeout: 30_000 })
-      .catch(() => {});
-    if (await customizeButton.first().isVisible()) {
-      await this.robustClick(customizeButton.first());
-    } else {
-      const actionsMenu = this.page.getByTestId('actions-menu-button');
-      await this.robustClick(actionsMenu);
-      const customizeAction = this.page.locator('[data-test-action="Customize"]:not([disabled])');
-      await this.robustClick(customizeAction);
-    }
+    await this.robustClick(this.page.getByTestId('Customize'));
     await this.waitForLoadingComplete(10_000);
     await this.clickWebTerminalTab();
   }

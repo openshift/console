@@ -11,7 +11,7 @@ import { connect } from 'react-redux';
 import { useNavigate } from 'react-router';
 import type { ImpersonateKind } from '@console/dynamic-plugin-sdk';
 import { impersonateStateToProps } from '@console/dynamic-plugin-sdk';
-import type { AccessReviewResourceAttributes, K8sKind, K8sResourceKind } from '../../module/k8s';
+import type { AccessReviewResourceAttributes } from '../../module/k8s';
 import { useAccessReview, checkAccess } from './rbac';
 
 const kebabOptionsToMenu = (options: KebabOption[]): KebabMenuOption[] => {
@@ -147,11 +147,6 @@ const KebabMenuItems: FC<KebabMenuItemsProps> = ({ options, onClick, focusItem }
   );
 };
 
-export const KebabItems: FC<KebabItemsProps> = ({ options, ...props }) => {
-  const menuOptions = kebabOptionsToMenu(options);
-  return <KebabMenuItems {...props} options={menuOptions} />;
-};
-
 export const Kebab: KebabComponent = (props) => {
   const { t } = useTranslation('public');
   const navigate = useNavigate();
@@ -245,13 +240,6 @@ export type KebabOption = {
   icon?: ReactNode;
 };
 
-export type KebabAction = (
-  kind: K8sKind,
-  obj: K8sResourceKind,
-  resources?: any,
-  customData?: any,
-) => KebabOption;
-
 type KebabSubMenuOption = {
   label?: string;
   labelKey?: string;
@@ -280,12 +268,4 @@ type KebabItemProps = {
   >;
 };
 
-export type KebabItemsProps = {
-  options: KebabOption[];
-  onClick: (event: MouseEvent<{}>, option: KebabOption) => void;
-  focusItem?: KebabOption;
-  className?: string;
-};
-
 type KebabComponent = FC<KebabProps>;
-KebabItems.displayName = 'KebabItems';

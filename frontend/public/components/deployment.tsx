@@ -13,9 +13,6 @@ import { ConsoleDataView } from '@console/app/src/components/data-view/ConsoleDa
 import { PodDisruptionBudgetField } from '@console/app/src/components/pdb/PodDisruptionBudgetField';
 import { VerticalPodAutoscalerRecommendations } from '@console/app/src/components/vpa/VerticalPodAutoscalerRecommendations';
 import type { GetDataViewRows } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
-import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import PodRingSet from '@console/shared/src/components/pod/PodRingSet';
 import { Status } from '@console/shared/src/components/status/Status';
@@ -174,26 +171,11 @@ const ReplicaSetsTab: FC<ReplicaSetsTabProps> = ({ obj }) => {
 
 export const DeploymentsDetailsPage: FC = (props) => {
   const prometheusIsAvailable = usePrometheusGate();
-  const customActionMenu = (kindObj, obj) => {
-    const resourceKind = referenceForModel(kindObj);
-    const context = { [resourceKind]: obj };
-    return (
-      <ActionServiceProvider context={context}>
-        {({ actions, options, loaded }) =>
-          loaded && (
-            <ActionMenu actions={actions} options={options} variant={ActionMenuVariant.DROPDOWN} />
-          )
-        }
-      </ActionServiceProvider>
-    );
-  };
-
   // t('public~ReplicaSets')
   return (
     <DetailsPage
       {...props}
       kind={kind}
-      customActionMenu={customActionMenu}
       pages={[
         navFactory.details(DeploymentDetails),
         ...(prometheusIsAvailable ? [navFactory.metrics()] : []),

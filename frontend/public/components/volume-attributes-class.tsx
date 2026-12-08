@@ -8,15 +8,10 @@ import type {
   ConsoleDataViewColumn,
   GetDataViewRows,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
-import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
-import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { DASH } from '@console/shared/src/constants/ui';
 import { VolumeAttributesClassModel } from '../models';
 import type { VolumeAttributesClassKind, K8sGroupVersionKind } from '../module/k8s';
-import { referenceFor } from '../module/k8s';
 import type { ListPageProps } from './factory';
 import { DetailsPage, ListPage } from './factory';
 import {
@@ -91,18 +86,10 @@ const getDataViewRows: GetDataViewRows<VolumeAttributesClassKind, undefined> = (
       [tableColumnInfo[2].id]: {
         cell: parameterCount || DASH,
       },
-      [tableColumnInfo[3].id]: {
-        cell: (
-          <LazyActionMenu
-            context={{
-              [referenceFor(obj)]: obj,
-            }}
-          />
-        ),
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[3].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,
@@ -185,30 +172,9 @@ const VolumeAttributesClassDetails: FC<VolumeAttributesClassDetailsProps> = ({ o
 export const VolumeAttributesClassDetailsPage: FC<VolumeAttributesClassDetailsPageProps> = ({
   ...restProps
 }) => {
-  const customActionMenu = (kindObj, obj) => {
-    const resourceKind = referenceFor(obj);
-    const context = { [resourceKind]: obj };
-    return (
-      <ActionServiceProvider context={context}>
-        {({ actions, options, loaded }) =>
-          loaded && (
-            <ActionMenu actions={actions} options={options} variant={ActionMenuVariant.DROPDOWN} />
-          )
-        }
-      </ActionServiceProvider>
-    );
-  };
-
   const pages = [navFactory.details(VolumeAttributesClassDetails), navFactory.editYaml()];
 
-  return (
-    <DetailsPage
-      {...restProps}
-      kind={VolumeAttributesClassModel.kind}
-      pages={pages}
-      customActionMenu={customActionMenu}
-    />
-  );
+  return <DetailsPage {...restProps} kind={VolumeAttributesClassModel.kind} pages={pages} />;
 };
 
 type VolumeAttributesClassListProps = {

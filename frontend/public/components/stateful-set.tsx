@@ -4,9 +4,6 @@ import { DescriptionList, Grid, GridItem } from '@patternfly/react-core';
 import { useTranslation } from 'react-i18next';
 import { ConsoleDataView } from '@console/app/src/components/data-view/ConsoleDataView';
 import { PodDisruptionBudgetField } from '@console/app/src/components/pdb/PodDisruptionBudgetField';
-import { ActionServiceProvider } from '@console/shared/src/components/actions/ActionServiceProvider';
-import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
-import { ActionMenuVariant } from '@console/shared/src/components/actions/types';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import PodRingSet from '@console/shared/src/components/pod/PodRingSet';
 import { usePrometheusGate } from '@console/shared/src/hooks/usePrometheusGate';
@@ -107,24 +104,10 @@ const StatefulSetPods: FC<StatefulSetPodsProps> = (props) => <PodsComponent {...
 
 export const StatefulSetsDetailsPage: FC = (props) => {
   const prometheusIsAvailable = usePrometheusGate();
-  const customActionMenu = (kindObj, obj) => {
-    const resourceKind = referenceForModel(kindObj);
-    const context = { [resourceKind]: obj };
-    return (
-      <ActionServiceProvider context={context}>
-        {({ actions, options, loaded }) =>
-          loaded && (
-            <ActionMenu actions={actions} options={options} variant={ActionMenuVariant.DROPDOWN} />
-          )
-        }
-      </ActionServiceProvider>
-    );
-  };
   return (
     <DetailsPage
       {...props}
       kind={referenceForModel(StatefulSetModel)}
-      customActionMenu={customActionMenu}
       pages={[
         navFactory.details(StatefulSetDetails),
         ...(prometheusIsAvailable ? [navFactory.metrics()] : []),

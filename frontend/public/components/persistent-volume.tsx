@@ -21,7 +21,6 @@ import type {
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
 import type { PersistentVolumeKind } from '@console/internal/module/k8s';
 import { referenceForModel } from '@console/internal/module/k8s';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
 import { Timestamp } from '@console/shared/src/components/datetime/Timestamp';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { LoadingBox } from '@console/shared/src/components/loading/LoadingBox';
@@ -91,12 +90,10 @@ const getDataViewRowsCreator: (t: TFunction) => GetDataViewRows<PersistentVolume
         [tableColumnInfo[5].id]: {
           cell: <Timestamp timestamp={creationTimestamp} />,
         },
-        [tableColumnInfo[6].id]: {
-          cell: <LazyActionMenu context={{ [persistentVolumeReference]: obj }} />,
-        },
       };
 
       return columns.map(({ id }) => {
+        if (id === tableColumnInfo[6].id) return { id };
         const cell = rowCells[id]?.cell || DASH;
         return {
           id,

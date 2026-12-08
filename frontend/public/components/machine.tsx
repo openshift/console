@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import { useMemo, Suspense } from 'react';
 import {
+  Alert,
   DescriptionList,
   DescriptionListDescription,
   DescriptionListGroup,
@@ -13,12 +14,14 @@ import { ConsoleDataView } from '@console/app/src/components/data-view/ConsoleDa
 import NodeIPList from '@console/app/src/components/nodes/NodeIPList';
 import { ListPageBody } from '@console/dynamic-plugin-sdk';
 import type { ConsoleDataViewColumn } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
-import { LazyActionMenu } from '@console/shared/src/components/actions/LazyActionMenu';
+import { NoModelError } from '@console/dynamic-plugin-sdk/src/utils/k8s/hooks/k8s-watcher';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import { Status } from '@console/shared/src/components/status/Status';
+import { ALL_NAMESPACES_KEY } from '@console/shared/src/constants/common';
 import { DASH } from '@console/shared/src/constants/ui';
 import {
   getMachineAddresses,
+  getMachineConditions,
   getMachineInstanceType,
   getMachineNodeName,
   getMachineRegion,
@@ -26,24 +29,213 @@ import {
   getMachineZone,
   getMachinePhase,
 } from '@console/shared/src/selectors/machine';
-import { MachineModel } from '../models';
+import { ClusterAPIMachineModel, MachineModel } from '../models';
 import type { MachineKind, Selector } from '../module/k8s';
-import { referenceForModel } from '../module/k8s';
+import { referenceFor, referenceForModel } from '../module/k8s';
 import { Conditions } from './conditions';
 import { ResourceEventStream } from './events';
 import { DetailsPage } from './factory/details';
-import ListPageCreate from './factory/ListPage/ListPageCreate';
+import { ListPageCreateLink } from './factory/ListPage/ListPageCreate';
 import ListPageHeader from './factory/ListPage/ListPageHeader';
 import { sortResourceByValue } from './factory/Table/sort';
 import { DetailsItem } from './utils/details-item';
 import { ResourceSummary } from './utils/details-page';
 import { SectionHeading } from './utils/headings';
 import { navFactory } from './utils/horizontal-nav';
-import { useK8sWatchResource } from './utils/k8s-watch-hook';
+import { useK8sWatchResources } from './utils/k8s-watch-hook';
 import { NodeLink, ResourceLink } from './utils/resource-link';
 import { LoadingBox } from './utils/status-box';
 
 export const machineReference = referenceForModel(MachineModel);
+
+/** Namespace used for Machine API create when the list is in All namespaces. */
+export const MACHINE_API_DEFAULT_NAMESPACE = 'openshift-machine-api';
+
+/**
+ * Concrete namespace for Machine / MachineSet create actions.
+ * Preserves an explicit namespace; All namespaces falls back to openshift-machine-api.
+ */
+export const getMachineCreateNamespace = (namespace?: string): string => {
+  if (!namespace || namespace === ALL_NAMESPACES_KEY) {
+    return MACHINE_API_DEFAULT_NAMESPACE;
+  }
+  return namespace;
+};
+
+const getWatchErrorStatus = (err: unknown): number | undefined =>
+  (err as { response?: { status?: number } })?.response?.status;
+
+/** Missing Cluster API CRD/model — treat as "not installed", not a user-visible failure. */
+export const isClusterAPINotInstalledError = (err: unknown): boolean =>
+  !!err && (err instanceof NoModelError || getWatchErrorStatus(err) === 404);
+
+/** User can list Machine API but not Cluster API resources. */
+export const isClusterAPIForbiddenError = (err: unknown): boolean =>
+  !!err && getWatchErrorStatus(err) === 403;
+
+/**
+ * Errors that must not become page `loadError` on the combined Machines/MachineSets list.
+ * A 403 would otherwise make StatusBox render AccessDenied and hide Machine API rows.
+ */
+export const getClusterAPIWatchError = (err: unknown): unknown => {
+  if (!err || isClusterAPINotInstalledError(err) || isClusterAPIForbiddenError(err)) {
+    return undefined;
+  }
+  return err;
+};
+
+type PartialMachineWatchAlertKind = 'forbidden' | 'error';
+
+export type PartialMachineWatchAlert = {
+  /** Which API failed while the other still has usable data. */
+  failedAPI: 'machine' | 'cluster';
+  kind: PartialMachineWatchAlertKind;
+  error?: unknown;
+};
+
+interface WatchResourceState {
+  loaded: boolean;
+  loadError?: unknown;
+}
+
+export type CombinedMachineListState = {
+  loaded: boolean;
+  loadError: unknown;
+  alert?: PartialMachineWatchAlert;
+};
+
+/**
+ * Combined Machines/MachineSets list loaded/error/alert.
+ * If either API loads successfully, show its rows and warn about the other failure.
+ * Page-level error only when neither watch can supply data and a real failure exists.
+ * Missing optional Cluster API CRDs stay silent.
+ */
+export const getCombinedMachineListState = (
+  mapWatch: WatchResourceState,
+  capiWatch: WatchResourceState,
+): CombinedMachineListState => {
+  const mapUsable = mapWatch.loaded && !mapWatch.loadError;
+  const capiUsable = capiWatch.loaded && !capiWatch.loadError;
+  const capiAbsent = isClusterAPINotInstalledError(capiWatch.loadError);
+  const mapDone = mapWatch.loaded || !!mapWatch.loadError;
+  const capiDone = capiWatch.loaded || !!capiWatch.loadError;
+
+  const loaded = mapUsable || capiUsable || (mapDone && capiDone);
+
+  let loadError: unknown;
+  if (!mapUsable && !capiUsable && mapDone && capiDone) {
+    loadError = mapWatch.loadError || (capiAbsent ? undefined : capiWatch.loadError);
+  }
+
+  let alert: PartialMachineWatchAlert | undefined;
+  if (mapUsable && capiWatch.loadError && !capiAbsent) {
+    alert = {
+      failedAPI: 'cluster',
+      kind: isClusterAPIForbiddenError(capiWatch.loadError) ? 'forbidden' : 'error',
+      error: capiWatch.loadError,
+    };
+  } else if (capiUsable && mapWatch.loadError) {
+    alert = {
+      failedAPI: 'machine',
+      kind: getWatchErrorStatus(mapWatch.loadError) === 403 ? 'forbidden' : 'error',
+      error: mapWatch.loadError,
+    };
+  }
+
+  return { loaded, loadError, alert };
+};
+
+/**
+ * Machines list loaded/error/alert for the combined page vs MachineSet Machines tab.
+ * When `matchClusterAPI` is set, only the selected API's watch may affect the tab.
+ */
+export const getMachinePageWatchState = (
+  matchClusterAPI: boolean | undefined,
+  mapMachines: WatchResourceState,
+  capiMachines: WatchResourceState,
+): CombinedMachineListState => {
+  if (matchClusterAPI === true) {
+    return {
+      loaded: capiMachines.loaded || !!capiMachines.loadError,
+      loadError: capiMachines.loadError,
+    };
+  }
+  if (matchClusterAPI === false) {
+    return {
+      loaded: mapMachines.loaded,
+      loadError: mapMachines.loadError,
+    };
+  }
+  return getCombinedMachineListState(mapMachines, capiMachines);
+};
+
+/** Page-level warning when one of the dual watches fails but the other can still show rows. */
+export const PartialMachineWatchAlertBanner: FC<{ alert?: PartialMachineWatchAlert }> = ({
+  alert,
+}) => {
+  const { t } = useTranslation('public');
+  if (!alert) {
+    return null;
+  }
+
+  const isCluster = alert.failedAPI === 'cluster';
+
+  if (alert.kind === 'forbidden') {
+    return (
+      <Alert
+        isInline
+        className="co-alert"
+        variant="warning"
+        title={
+          isCluster
+            ? t('Cluster API resources could not be listed')
+            : t('Machine API resources could not be listed')
+        }
+      >
+        {isCluster
+          ? t(
+              'You do not have permission to list Cluster API resources. Machine API resources are still shown.',
+            )
+          : t(
+              'You do not have permission to list Machine API resources. Cluster API resources are still shown.',
+            )}
+      </Alert>
+    );
+  }
+
+  const fallbackMessage = isCluster
+    ? t('Cluster API resources could not be loaded. Machine API resources are still shown.')
+    : t('Machine API resources could not be loaded. Cluster API resources are still shown.');
+  const message = (alert.error as { message?: string })?.message || fallbackMessage;
+
+  return (
+    <Alert
+      isInline
+      className="co-alert"
+      variant="danger"
+      title={
+        isCluster
+          ? t('Cluster API resources could not be loaded')
+          : t('Machine API resources could not be loaded')
+      }
+    >
+      {message}
+    </Alert>
+  );
+};
+
+/** @deprecated Use PartialMachineWatchAlertBanner with getCombinedMachineListState.alert */
+export const ClusterAPIWatchAlert: FC<{ error: unknown }> = ({ error }) => {
+  if (!error || isClusterAPINotInstalledError(error)) {
+    return null;
+  }
+  const alert: PartialMachineWatchAlert = {
+    failedAPI: 'cluster',
+    kind: isClusterAPIForbiddenError(error) ? 'forbidden' : 'error',
+    error,
+  };
+  return <PartialMachineWatchAlertBanner alert={alert} />;
+};
 
 const tableColumnInfo = [
   { id: 'name' },
@@ -65,6 +257,7 @@ const getDataViewRows = (
 ) =>
   data.map(({ obj }: { obj: MachineKind }) => {
     const { name, namespace } = obj.metadata;
+    const kindRef = referenceFor(obj) || machineReference;
     const nodeName = getMachineNodeName(obj);
     const region = getMachineRegion(obj);
     const zone = getMachineZone(obj);
@@ -72,7 +265,7 @@ const getDataViewRows = (
 
     const rowCells = {
       [tableColumnInfo[0].id]: {
-        cell: <ResourceLink kind={machineReference} name={name} namespace={namespace} />,
+        cell: <ResourceLink kind={kindRef} name={name} namespace={namespace} />,
       },
       [tableColumnInfo[1].id]: {
         cell: <ResourceLink kind="Namespace" name={namespace} />,
@@ -92,12 +285,10 @@ const getDataViewRows = (
       [tableColumnInfo[6].id]: {
         cell: zone || DASH,
       },
-      [tableColumnInfo[7].id]: {
-        cell: <LazyActionMenu context={{ [machineReference]: obj }} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[7].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,
@@ -178,7 +369,7 @@ const MachineDetails: FC<MachineDetailsProps> = ({ obj }: { obj: MachineKind }) 
       </PaneBody>
       <PaneBody>
         <SectionHeading text={t('Conditions')} />
-        <Conditions conditions={obj.status?.providerStatus?.conditions} />
+        <Conditions conditions={getMachineConditions(obj)} />
       </PaneBody>
     </>
   );
@@ -235,7 +426,7 @@ const useMachineColumns = (): {
       {
         title: t('Region'),
         id: tableColumnInfo[5].id,
-        sort: "metadata.labels['machine.openshift.io/region']",
+        sort: (data, direction) => data.sort(sortResourceByValue(direction, getMachineRegion)),
         props: {
           modifier: 'nowrap' as const,
         },
@@ -243,7 +434,7 @@ const useMachineColumns = (): {
       {
         title: t('Availability zone'),
         id: tableColumnInfo[6].id,
-        sort: "metadata.labels['machine.openshift.io/zone']",
+        sort: (data, direction) => data.sort(sortResourceByValue(direction, getMachineZone)),
         props: {
           modifier: 'nowrap' as const,
         },
@@ -282,30 +473,65 @@ export const MachinePage: FC<MachinePageProps> = ({
   hideLabelFilter,
   hideNameLabelFilters,
   hideColumnManagement,
+  matchClusterAPI,
 }) => {
-  const [machines, loaded, loadError] = useK8sWatchResource<MachineKind[]>({
-    kind: referenceForModel(MachineModel),
-    isList: true,
-    selector,
-    namespace,
-  });
+  const watchedResources = useMemo(
+    () => ({
+      mapMachines: {
+        kind: referenceForModel(MachineModel),
+        isList: true,
+        selector,
+        namespace,
+      },
+      capiMachines: {
+        kind: referenceForModel(ClusterAPIMachineModel),
+        isList: true,
+        selector,
+        namespace,
+        optional: true,
+      },
+    }),
+    [namespace, selector],
+  );
+
+  const { mapMachines, capiMachines } = useK8sWatchResources<{
+    mapMachines: MachineKind[];
+    capiMachines: MachineKind[];
+  }>(watchedResources);
+
+  const machines = useMemo(() => {
+    if (matchClusterAPI === true) {
+      return capiMachines.data || [];
+    }
+    if (matchClusterAPI === false) {
+      return mapMachines.data || [];
+    }
+    return [...(mapMachines.data || []), ...(capiMachines.data || [])];
+  }, [mapMachines.data, capiMachines.data, matchClusterAPI]);
+  const { loaded, loadError, alert } = getMachinePageWatchState(
+    matchClusterAPI,
+    mapMachines,
+    capiMachines,
+  );
+
+  const machineGVK = referenceForModel(MachineModel);
+  const createNamespace = getMachineCreateNamespace(namespace);
   const createAccessReview = {
-    groupVersionKind: referenceForModel(MachineModel),
-    namespace: namespace || 'default',
+    groupVersionKind: machineGVK,
+    namespace: createNamespace,
   };
+  const createTo = `/k8s/ns/${createNamespace}/${machineGVK}/~new`;
 
   const { t } = useTranslation('public');
   return (
     <>
       <ListPageHeader title={showTitle ? t(MachineModel.labelPluralKey) : undefined}>
-        <ListPageCreate
-          createAccessReview={createAccessReview}
-          groupVersionKind={referenceForModel(MachineModel)}
-        >
+        <ListPageCreateLink createAccessReview={createAccessReview} to={createTo}>
           {t('Create Machine')}
-        </ListPageCreate>
+        </ListPageCreateLink>
       </ListPageHeader>
       <ListPageBody>
+        {matchClusterAPI === undefined && <PartialMachineWatchAlertBanner alert={alert} />}
         <MachineList
           data={machines}
           loaded={loaded}
@@ -319,10 +545,10 @@ export const MachinePage: FC<MachinePageProps> = ({
   );
 };
 
-export const MachineDetailsPage: FC = (props) => (
+export const MachineDetailsPage: FC<MachineDetailsPageProps> = (props) => (
   <DetailsPage
     {...props}
-    kind={machineReference}
+    kind={props.kind || machineReference}
     pages={[
       navFactory.details(MachineDetails),
       navFactory.editYaml(),
@@ -336,6 +562,11 @@ type MachineDetailsProps = {
   obj: MachineKind;
 };
 
+type MachineDetailsPageProps = {
+  kind?: string;
+  [key: string]: any;
+};
+
 export type MachinePageProps = {
   showTitle?: boolean;
   namespace?: string;
@@ -343,4 +574,6 @@ export type MachinePageProps = {
   hideLabelFilter?: boolean;
   hideNameLabelFilters?: boolean;
   hideColumnManagement?: boolean;
+  /** When set (MachineSet Machines tab), only show Machines from that API group. */
+  matchClusterAPI?: boolean;
 };

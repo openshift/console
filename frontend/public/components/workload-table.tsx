@@ -12,14 +12,13 @@ import type {
   ConsoleDataViewRow,
   RowProps,
 } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
+import { selectorToString } from '@console/dynamic-plugin-sdk/src/utils/k8s';
 import { getGroupVersionKindForModel } from '@console/dynamic-plugin-sdk/src/utils/k8s/k8s-ref';
-import {
-  LazyActionMenu,
-  KEBAB_COLUMN_CLASS,
-} from '@console/shared/src/components/actions/LazyActionMenu';
+import { KEBAB_COLUMN_CLASS } from '@console/shared/src/components/actions/LazyActionMenu';
 import { DASH } from '@console/shared/src/constants/ui';
 import type { K8sResourceKind } from '../module/k8s';
 import { referenceForModel } from '../module/k8s';
+import { sortResourceByValue } from './factory/Table/sort';
 import { LabelList } from './utils/label-list';
 import { ResourceLink, resourcePath } from './utils/resource-link';
 import { Selector } from './utils/selector';
@@ -61,7 +60,7 @@ export const WorkloadTableHeader = () => [
   },
   {
     title: i18next.t('public~Pod selector'),
-    sortField: 'spec.selector',
+    sortFunc: 'selectorSort',
     transforms: [sortable],
     props: { className: tableColumnClasses[4] },
   },
@@ -111,7 +110,6 @@ export const getWorkloadDataViewRows = <T extends K8sResourceKind>(
   data.map(({ obj }) => {
     const { name, namespace } = obj.metadata;
     const resourceKind = referenceForModel(model);
-    const context = { [resourceKind]: obj };
 
     const rowCells = {
       [tableColumnInfo[0].id]: {
@@ -137,12 +135,10 @@ export const getWorkloadDataViewRows = <T extends K8sResourceKind>(
       [tableColumnInfo[4].id]: {
         cell: <Selector selector={obj.spec.selector} namespace={obj.metadata.namespace} />,
       },
-      [tableColumnInfo[5].id]: {
-        cell: <LazyActionMenu context={context} />,
-      },
     };
 
     return columns.map(({ id }) => {
+      if (id === tableColumnInfo[5].id) return { id };
       const cell = rowCells[id]?.cell || DASH;
       return {
         id,
@@ -186,7 +182,10 @@ export const useWorkloadColumns = <T extends K8sResourceKind>(): {
       {
         title: t('Pod selector'),
         id: tableColumnInfo[4].id,
-        sort: 'spec.selector',
+        sort: (data, direction) =>
+          data.sort(
+            sortResourceByValue(direction, (obj) => selectorToString(obj.spec?.selector ?? {})),
+          ),
         props: {
           modifier: 'nowrap' as const,
         },

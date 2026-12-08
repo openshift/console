@@ -219,7 +219,7 @@ export class SecretsPage extends BasePage {
     asType: 'environment' | 'volume',
     options?: { prefix?: string; mountPath?: string },
   ): Promise<void> {
-    await this.robustClick(this.page.getByTestId('Add Secret to workload'));
+    await this.robustClick(this.page.getByTestId('Add secret to workload'));
     await this.modal.waitForOpen();
 
     await this.robustClick(this.page.getByTestId('add-secret-to-workload-button'));
