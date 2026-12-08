@@ -78,9 +78,9 @@ export const HealthChecksAlert: FC<HealthChecksAlertProps> = ({ resource }) => {
 
   const alertMessage =
     _.size(containersName) > 1
-      ? t('Not all Containers have health checks to ensure your Application is running correctly.')
+      ? t('Not all containers have health checks to ensure your application is running correctly.')
       : t(
-          'Container {{containersName}} does not have health checks to ensure your Application is running correctly.',
+          'Container {{containersName}} does not have health checks to ensure your application is running correctly.',
           { containersName: _.map(containersName) },
         );
 

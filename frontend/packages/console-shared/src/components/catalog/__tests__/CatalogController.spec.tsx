@@ -105,7 +105,7 @@ describe('CatalogController', () => {
   it('should combine both operator generations in one landing-page type', async () => {
     const props: ComponentProps<typeof CatalogController> = {
       type: '',
-      title: 'Software Catalog',
+      title: 'Software catalog',
       description: null,
       catalogExtensions: [
         {

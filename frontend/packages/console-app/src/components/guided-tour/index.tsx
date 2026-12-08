@@ -24,8 +24,8 @@ const IntroductionText: FC = () => {
 
 const getGuidedTour = (): TourDataType => ({
   intro: {
-    // t('console-app~Welcome to the new OpenShift experience!')
-    heading: '%console-app~Welcome to the new OpenShift experience!%',
+    // t('console-app~Welcome to OpenShift!')
+    heading: '%console-app~Welcome to OpenShift!%',
     content: <IntroductionText />,
     introBannerLight: <AdminGuidedTourBanner />,
     introBannerDark: <AdminGuidedTourBannerDark />,
@@ -36,18 +36,18 @@ const getGuidedTour = (): TourDataType => ({
       placement: PopoverPosition.right,
       // t('console-app~Home')
       heading: '%console-app~Home%',
-      // t('console-app~Here is where you can view all of your OpenShift environments, including your projects and inventory. You can also access APIs and software catalogs.')
+      // t('console-app~View all of your OpenShift environments, including your projects and inventory. You can also access APIs and the software catalog.')
       content:
-        '%console-app~Here is where you can view all of your OpenShift environments, including your projects and inventory. You can also access APIs and software catalogs.%',
+        '%console-app~View all of your OpenShift environments, including your projects and inventory. You can also access APIs and the software catalog.%',
       selector: getSelector('tour-home-nav'),
     },
     {
       placement: PopoverPosition.right,
-      // t('console-app~Software Catalog')
-      heading: '%console-app~Software Catalog%',
-      // t('console-app~Add shared applications, services, event sources, or source-to-image builders to your project. Cluster administrators can customize the content made available in the catalog.')
+      // t('console-app~Software catalog')
+      heading: '%console-app~Software catalog%',
+      // t('console-app~Add shared applications, services, event sources, or source-to-image builders to your project. Cluster administrators can customize what the catalog includes.')
       content:
-        '%console-app~Add shared applications, services, event sources, or source-to-image builders to your project. Cluster administrators can customize the content made available in the catalog.%',
+        '%console-app~Add shared applications, services, event sources, or source-to-image builders to your project. Cluster administrators can customize what the catalog includes.%',
       selector: getSelector('tour-software-catalog-nav'),
       expandableSelector: getSelector('tour-ecosystem-nav'),
     },
@@ -55,9 +55,8 @@ const getGuidedTour = (): TourDataType => ({
       placement: PopoverPosition.bottom,
       // t('console-app~Quick create')
       heading: '%console-app~Quick create%',
-      // t('console-app~Create resources in just a few steps via Git, YAML,  or container images.')
-      content:
-        '%console-app~Create resources in just a few steps via Git, YAML,  or container images.%',
+      // t('console-app~Create resources from Git, YAML, or container images.')
+      content: '%console-app~Create resources from Git, YAML, or container images.%',
       selector: getSelector('tour-quick-create-button'),
     },
     {
