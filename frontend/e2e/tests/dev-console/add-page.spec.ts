@@ -40,7 +40,7 @@ test.describe('Add page on Developer Console', { tag: ['@dev-console', '@regress
   });
 
   test('displays Add page cards and options [A-11-TC02]', async () => {
-    await expect(addPage.getAddCardHeading('Software Catalog')).toBeVisible({ timeout: 30_000 });
+    await expect(addPage.getAddCardHeading('Software catalog')).toBeVisible({ timeout: 30_000 });
     await expect(addPage.getAddCardHeading('Git Repository')).toBeVisible();
     await expect(addPage.getCardItem('deploy-image')).toBeVisible();
     await expect(addPage.getCardItem('import-from-samples')).toBeVisible();

@@ -25,7 +25,7 @@ export const EditorToggle: FC<EditorToggleProps> = ({ value, onChange }) => {
           className="co-synced-editor__editor-toggle-label"
           id="radio-group-title-editor-toggle"
         >
-          {t('Configure via:')}
+          {t('Configure with:')}
         </label>
         <Radio
           isChecked={value === EditorType.Form}

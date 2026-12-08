@@ -32,7 +32,7 @@ const PageContents: FC = () => {
   }
 
   return showCreateProjectListPage ? (
-    <CreateProjectListPage title={t('Software Catalog')}>
+    <CreateProjectListPage title={t('Software catalog')}>
       {(openProjectModal) => (
         <Trans t={t} ns="devconsole">
           Select a Project to view the software catalog
@@ -56,7 +56,7 @@ const PageContents: FC = () => {
               <ClassicOperatorMigrationAlert />
             )
           }
-          title={t('Software Catalog')}
+          title={t('Software catalog')}
           description={t(
             'Add shared applications, services, event sources, or source-to-image builders to your Project from the software catalog. Cluster administrators can customize the content made available in the catalog.',
           )}
