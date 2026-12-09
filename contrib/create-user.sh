@@ -10,7 +10,7 @@ fi
 BASEDIR=$(dirname "${BASH_SOURCE[0]}")/..
 
 createHostedUsers() (
-  set +x
+  set -e +x
   local management_kubeconfig="${MGMT_KUBECONFIG:-${SHARED_DIR:+${SHARED_DIR}/kubeconfig}}"
   local cluster_name="${CLUSTER_NAME:-}"
   local namespace="${HC_NAMESPACE:-clusters}"
