@@ -72,7 +72,7 @@ export const ConfigMapFormEditor: FC<FormikProps<any> & ConfigMapFormEditorProps
     if (editorType === EditorType.Form) {
       setFieldValue('formData', getInitialConfigMapFormData(configMap, formData.namespace), false);
     }
-    setFieldValue('yamlData', safeJSToYAML(configMap, '', { skipInvalid: true }), false);
+    setFieldValue('yamlData', safeJSToYAML(configMap, { skipInvalid: true }), false);
     setFieldValue('resourceVersion', configMap?.metadata?.resourceVersion, true);
     setFieldValue('formReloadCount', formReloadCount + 1);
   }, [setErrors, setFieldValue, setStatus, configMap, editorType, formData, formReloadCount]);

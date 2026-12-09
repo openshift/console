@@ -1,11 +1,11 @@
 import type { SecretKind } from '@openshift/api-types/dist/kubernetes/latest';
-import { safeLoad, dump } from 'js-yaml';
 import type { ConsoleTFunction } from '@console/dynamic-plugin-sdk';
 import type { K8sModel } from '@console/dynamic-plugin-sdk/src/api/core-api';
 import { k8sCreate, k8sGet, k8sPatch } from '@console/dynamic-plugin-sdk/src/api/core-api';
 import type { QueryParams } from '@console/dynamic-plugin-sdk/src/extensions/console-types';
 import { k8sListResourceItems } from '@console/dynamic-plugin-sdk/src/utils/k8s';
 import type { NodeKind } from '@console/internal/module/k8s';
+import { safeJSToYAML, safeYAMLToJS } from '@console/shared/src/utils/yaml';
 import {
   KUBE_CONTROLLER_MANAGER_NAME,
   VSPHERE_CREDS_SECRET_NAME,
@@ -138,7 +138,7 @@ const updateYamlFormat = (
 ): string => {
   let cmCfg: ProviderCM;
   try {
-    cmCfg = safeLoad(cloudProviderConfig.data.config) as ProviderCM;
+    cmCfg = safeYAMLToJS<ProviderCM>(cloudProviderConfig.data.config, { swallowExceptions: false });
   } catch (e) {
     throw new PersistError(
       t('vsphere-plugin~Failed to parse cloud provider config {{cm}}', {
@@ -161,7 +161,7 @@ const updateYamlFormat = (
     },
   };
 
-  return dump(cmCfg);
+  return safeJSToYAML(cmCfg, { swallowExceptions: false });
 };
 
 type UpdateConfigMapResult = {
@@ -363,7 +363,7 @@ const fixConfigMap = (values: ConnectionFormFormikValues) => {
       region: '',
     },
   };
-  return dump(initCfg);
+  return safeJSToYAML(initCfg);
 };
 
 const getPersistProviderConfigMapOp = async (

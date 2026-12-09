@@ -237,5 +237,5 @@ export const convertFormDataToBuild = (originalBuild: Build, values: BuildFormik
 export const convertBuildFormDataToYAML = (values): string => {
   const parsedBuild = safeYAMLToJS(values.yamlData);
   const updatedBuild = convertFormDataToBuild(parsedBuild, values);
-  return safeJSToYAML(updatedBuild, '', { skipInvalid: true });
+  return safeJSToYAML(updatedBuild, { skipInvalid: true });
 };

@@ -67,7 +67,7 @@ const CreateHelmChartRepositoryForm: FC<
   };
 
   const sanitizeToYaml = () =>
-    safeJSToYAML(convertToHelmChartRepository(formData, namespace), 'yamlData', {
+    safeJSToYAML(convertToHelmChartRepository(formData, namespace), {
       skipInvalid: true,
     });
 

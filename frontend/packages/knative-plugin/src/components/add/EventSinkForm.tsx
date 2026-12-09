@@ -42,7 +42,7 @@ const EventSinkForm: FC<FormikProps<FormikValues> & OwnProps> = ({
   const yamlEditor = <CodeEditorField name="yamlData" showSamples onSave={handleSubmit} />;
 
   const sanitizeToYaml = () =>
-    safeJSToYAML(getCatalogEventSinkResource(values as EventSinkSyncFormData), 'yamlData', {
+    safeJSToYAML(getCatalogEventSinkResource(values as EventSinkSyncFormData), {
       skipInvalid: true,
       noRefs: true,
     });

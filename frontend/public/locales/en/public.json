@@ -639,7 +639,7 @@
   "Error": "Error",
   "Error connecting to event stream": "Error connecting to event stream",
   "Error connecting to event stream: {{ error }}": "Error connecting to event stream: {{ error }}",
-  "Error getting YAML: {{e}}": "Error getting YAML: {{e}}",
+  "Error getting YAML": "Error getting YAML",
   "Error loading {{desc}}": "Error loading {{desc}}",
   "Error loading default pull Secrets": "Error loading default pull Secrets",
   "Error loading events": "Error loading events",

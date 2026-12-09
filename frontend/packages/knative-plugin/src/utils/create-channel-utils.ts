@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { safeLoad } from 'js-yaml';
 import * as _ from 'lodash';
 import {
   getCommonAnnotations,
@@ -12,6 +11,7 @@ import type { K8sResourceKind } from '@console/internal/module/k8s';
 import { getGroupVersionKind, modelFor, isGroupVersionKind } from '@console/internal/module/k8s';
 import { EditorType } from '@console/shared/src/components/synced-editor/editor-toggle';
 import { UNASSIGNED_APPLICATIONS_KEY } from '@console/shared/src/constants/common';
+import { safeYAMLToJS } from '@console/shared/src/utils/yaml';
 import { CREATE_APPLICATION_KEY } from '@console/topology/src/const';
 import type {
   ChannelListProps,
@@ -166,11 +166,12 @@ export const useDefaultChannelConfiguration = (namespace: string): [string, bool
   );
   let defaultConfiguredChannel = EVENTING_IMC_KIND;
   if (configMap && defaultConfiguredChannelLoaded) {
-    const cfg = safeLoad(configMap.data?.['default-ch-config']) as Record<string, any>;
+    const cfg = safeYAMLToJS<Record<string, any>>(configMap.data?.['default-ch-config']);
 
-    defaultConfiguredChannel = _.hasIn(cfg?.namespaceDefaults, namespace)
-      ? cfg?.namespaceDefaults[namespace].kind
-      : cfg?.clusterDefault.kind;
+    const namespaceDefaultKind = _.get(cfg, ['namespaceDefaults', namespace, 'kind']);
+    const clusterDefaultKind = _.get(cfg, ['clusterDefault', 'kind']);
+    defaultConfiguredChannel =
+      namespaceDefaultKind ?? clusterDefaultKind ?? defaultConfiguredChannel;
   }
   return [defaultConfiguredChannel, defaultConfiguredChannelLoaded];
 };

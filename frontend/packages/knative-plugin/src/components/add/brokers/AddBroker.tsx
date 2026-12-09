@@ -2,7 +2,6 @@ import type { FC } from 'react';
 import { useCallback } from 'react';
 import type { FormikHelpers } from 'formik';
 import { Formik } from 'formik';
-import { safeLoad } from 'js-yaml';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { handleRedirect } from '@console/dev-console/src/components/import/import-submit-utils';
@@ -11,6 +10,7 @@ import type { K8sResourceKind } from '@console/internal/module/k8s';
 import { k8sCreate } from '@console/internal/module/k8s';
 import { EditorType } from '@console/shared/src/components/synced-editor/editor-toggle';
 import { usePerspectives } from '@console/shared/src/hooks/usePerspectives';
+import { safeYAMLToJS } from '@console/shared/src/utils/yaml';
 import { EventingBrokerModel } from '../../../models';
 import type { AddBrokerFormYamlValues } from '../import-types';
 import { convertFormToBrokerYaml, addBrokerInitialValues } from './add-broker-utils';
@@ -43,7 +43,7 @@ const AddBroker: FC<AddBrokerProps> = ({ namespace, selectedApplication }) => {
       broker = convertFormToBrokerYaml(formValues.formData);
     } else {
       try {
-        broker = safeLoad(formValues.yamlData) as K8sResourceKind;
+        broker = safeYAMLToJS<K8sResourceKind>(formValues.yamlData, { swallowExceptions: false });
         if (!broker.metadata?.namespace) {
           broker.metadata.namespace = formValues.formData.project.name;
         }

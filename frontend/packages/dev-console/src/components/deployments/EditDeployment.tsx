@@ -2,14 +2,13 @@ import type { FC } from 'react';
 import { useCallback, useState } from 'react';
 import type { FormikBag } from 'formik';
 import { Formik } from 'formik';
-import { safeLoad } from 'js-yaml';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { k8sCreateResource, k8sUpdateResource } from '@console/dynamic-plugin-sdk/src/utils/k8s';
 import { DeploymentConfigModel, DeploymentModel } from '@console/internal/models';
 import type { K8sResourceKind } from '@console/internal/module/k8s';
 import { EditorType } from '@console/shared/src/components/synced-editor/editor-toggle';
-import { safeJSToYAML } from '@console/shared/src/utils/yaml';
+import { safeJSToYAML, safeYAMLToJS } from '@console/shared/src/utils/yaml';
 import { getResourcesType } from '../edit-application/edit-application-utils';
 import { Resources } from '../import/import-types';
 import EditDeploymentForm from './DeploymentForm';
@@ -33,7 +32,7 @@ const EditDeployment: FC<EditDeploymentProps> = ({ heading, resource, namespace,
   // expensive and the resource does not change while this page is mounted.
   const [initialValues] = useState(() => ({
     editorType: EditorType.Form,
-    yamlData: safeJSToYAML(resource, 'yamlData', {
+    yamlData: safeJSToYAML(resource, {
       skipInvalid: true,
     }),
     formData: convertDeploymentToEditForm(resource),
@@ -48,7 +47,9 @@ const EditDeployment: FC<EditDeploymentProps> = ({ heading, resource, namespace,
     const resourceType = getResourcesType(resource);
     if (values.editorType === EditorType.YAML) {
       try {
-        deploymentRes = safeLoad(values.yamlData) as K8sResourceKind;
+        deploymentRes = safeYAMLToJS<K8sResourceKind>(values.yamlData, {
+          swallowExceptions: false,
+        });
         if (!deploymentRes?.metadata?.namespace) {
           deploymentRes.metadata.namespace = namespace;
         }

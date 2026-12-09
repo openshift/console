@@ -2,7 +2,6 @@ import type { FC } from 'react';
 import { useMemo, useCallback } from 'react';
 import type { FormikHelpers } from 'formik';
 import { Formik } from 'formik';
-import { safeLoad } from 'js-yaml';
 import * as _ from 'lodash';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -18,7 +17,7 @@ import { EditorType } from '@console/shared/src/components/synced-editor/editor-
 import { useActiveNamespace } from '@console/shared/src/hooks/useActiveNamespace';
 import { useQueryParams } from '@console/shared/src/hooks/useQueryParams';
 import { useTelemetry } from '@console/shared/src/hooks/useTelemetry';
-import { safeJSToYAML } from '@console/shared/src/utils/yaml';
+import { safeJSToYAML, safeYAMLToJS } from '@console/shared/src/utils/yaml';
 import { HelmChartRepositoryModel, ProjectHelmChartRepositoryModel } from '../../../models/helm';
 import type { HelmChartRepositoryData, HelmChartRepositoryType } from '../../../types/helm-types';
 import CreateHelmChartRepositoryForm from './CreateHelmChartRepositoryForm';
@@ -76,7 +75,7 @@ const CreateHelmChartRepository: FC<CreateHelmChartRepositoryProps> = ({
   const initialValues = useMemo(
     () => ({
       editorType: EditorType.Form,
-      yamlData: safeJSToYAML(isEditForm ? hcr : defaultResource, 'yamlData', {
+      yamlData: safeJSToYAML(isEditForm ? hcr : defaultResource, {
         skipInvalid: true,
       }),
       formData: convertToForm(isEditForm ? hcr : defaultResource),
@@ -92,7 +91,9 @@ const CreateHelmChartRepository: FC<CreateHelmChartRepositoryProps> = ({
 
     if (values.editorType === EditorType.YAML) {
       try {
-        HelmChartRepositoryRes = safeLoad(values.yamlData) as HelmChartRepositoryType;
+        HelmChartRepositoryRes = safeYAMLToJS<HelmChartRepositoryType>(values.yamlData, {
+          swallowExceptions: false,
+        });
         if (
           HelmChartRepositoryRes &&
           HelmChartRepositoryRes.kind === 'ProjectHelmChartRepository' &&

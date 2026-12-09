@@ -1,6 +1,5 @@
 import * as fuzzy from 'fuzzysearch';
 import type { TFunction } from 'i18next';
-import { loadAll, safeDump, safeLoad, DEFAULT_SAFE_SCHEMA } from 'js-yaml';
 import * as _ from 'lodash';
 import type { Flatten } from '@console/internal/components/factory/list-page';
 import type { K8sResourceKind } from '@console/internal/module/k8s';
@@ -9,6 +8,7 @@ import { EditorType } from '@console/shared/src/components/synced-editor/editor-
 import { coFetchJSON } from '@console/shared/src/utils/console-fetch';
 import { WORKLOAD_TYPES } from '@console/shared/src/utils/resource-utils';
 import { toTitleCase } from '@console/shared/src/utils/utils';
+import { safeJSToYAML, safeYAMLToJS, safeYAMLToJSAll } from '@console/shared/src/utils/yaml';
 import { CHART_NAME_ANNOTATION, PROVIDER_NAME_ANNOTATION } from '../catalog/utils/const';
 import type {
   HelmRelease,
@@ -286,14 +286,17 @@ export const getChartValuesYAML = (chart: HelmChart): string => {
 
   if (orderedValues) return orderedValues;
 
-  return !_.isEmpty(chart?.values) ? safeDump(chart?.values) : '';
+  return !_.isEmpty(chart?.values) ? safeJSToYAML(chart?.values) : '';
 };
 
 export const loadHelmManifestResources = (release: HelmRelease): K8sResourceKind[] => {
   if (!release || !release.manifest) {
     return [];
   }
-  const manifests = loadAll(release.manifest, null, { schema: DEFAULT_SAFE_SCHEMA, json: true });
+  const manifests = safeYAMLToJSAll<(K8sResourceKind & { items?: K8sResourceKind[] })[]>(
+    release.manifest,
+    { json: true, swallowExceptions: false },
+  );
 
   // Flatten out any "kind: List" items into top-level objects
   const flattened = manifests.flatMap((resource) => {
@@ -366,7 +369,7 @@ export const getCurrentHelmUserValuesForUpgradeMerge = (
   }
   if (yamlData) {
     try {
-      const parsed = safeLoad(yamlData);
+      const parsed = safeYAMLToJS(yamlData, { swallowExceptions: false });
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         return _.merge({}, parsed as Record<string, unknown>);
       }
