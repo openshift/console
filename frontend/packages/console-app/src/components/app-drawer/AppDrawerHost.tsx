@@ -7,7 +7,9 @@ import {
   DrawerContent,
   DrawerContentBody,
   DrawerHead,
+  DrawerPanelBody,
   DrawerPanelContent,
+  Title,
 } from '@patternfly/react-core';
 import { useTranslation } from 'react-i18next';
 import type { AppDrawer } from '@console/dynamic-plugin-sdk';
@@ -18,24 +20,6 @@ import { AppDrawerContext } from '@console/shared/src/hooks/useAppDrawer';
 interface AppDrawerHostProps {
   children: ReactNode;
 }
-
-interface AppDrawerErrorFallbackProps {
-  children: ReactNode;
-  onClose: () => void;
-}
-
-// Keeps the drawer closable when the plugin panel, which normally renders the close button, fails
-const AppDrawerErrorFallback: FC<AppDrawerErrorFallbackProps> = ({ children, onClose }) => {
-  const { t } = useTranslation('console-app');
-  return (
-    <DrawerHead>
-      {children}
-      <DrawerActions>
-        <DrawerCloseButton aria-label={t('Close')} onClick={onClose} />
-      </DrawerActions>
-    </DrawerHead>
-  );
-};
 
 /**
  * Renders app-level side panels contributed via the `console.app/drawer` extension as a
@@ -74,26 +58,35 @@ export const AppDrawerHost: FC<AppDrawerHostProps> = ({ children }) => {
     [activeDrawerId, setDrawerOpen],
   );
 
-  const errorFallbackWrapper = useCallback(
-    ({ children: fallback }: { children: ReactNode }) => (
-      <AppDrawerErrorFallback onClose={closeActiveDrawer}>{fallback}</AppDrawerErrorFallback>
-    ),
-    [closeActiveDrawer],
-  );
-
   const panelContent = activeDrawer ? (
     <DrawerPanelContent
+      data-test="app-drawer"
       defaultSize={activeDrawer.properties.defaultSize}
       isResizable={activeDrawer.properties.isResizable ?? true}
       key={activeDrawerId}
       minSize={activeDrawer.properties.minSize}
       resizeAriaLabel={t('Resize')}
     >
-      <ErrorBoundaryInline wrapper={errorFallbackWrapper}>
-        <Suspense fallback={null}>
-          <activeDrawer.properties.panel onClose={closeActiveDrawer} />
-        </Suspense>
-      </ErrorBoundaryInline>
+      <DrawerHead>
+        <Title headingLevel="h2">{activeDrawer.properties.label}</Title>
+        <DrawerActions>
+          {activeDrawer.properties.headerActions && (
+            <ErrorBoundaryInline>
+              <Suspense fallback={null}>
+                <activeDrawer.properties.headerActions />
+              </Suspense>
+            </ErrorBoundaryInline>
+          )}
+          <DrawerCloseButton aria-label={t('Close')} onClick={closeActiveDrawer} />
+        </DrawerActions>
+      </DrawerHead>
+      <DrawerPanelBody hasNoPadding>
+        <ErrorBoundaryInline>
+          <Suspense fallback={null}>
+            <activeDrawer.properties.panel />
+          </Suspense>
+        </ErrorBoundaryInline>
+      </DrawerPanelBody>
     </DrawerPanelContent>
   ) : null;
 

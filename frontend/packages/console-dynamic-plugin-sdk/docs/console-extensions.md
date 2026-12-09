@@ -177,7 +177,9 @@ Adds a side panel rendered as a Drawer that wraps the Console page and pushes it
 | Name | Value Type | Optional | Description |
 | ---- | ---------- | -------- | ----------- |
 | `id` | `string` | no | A unique identifier used to open, close, or toggle this drawer via `useAppDrawer`. |
-| `panel` | `CodeRef<ComponentType<AppDrawerPanelProps>>` | no | The panel component rendered inside the Drawer. |
+| `label` | `string` | no | The title shown in the drawer header. |
+| `panel` | `CodeRef<ComponentType>` | no | The component rendered in the body of the drawer, below the header. |
+| `headerActions` | `CodeRef<ComponentType>` | yes | Component rendered in the drawer header, before the Console-provided close button. |
 | `defaultSize` | `string` | yes | Default size of the panel as a CSS value (e.g. `35%` or `28rem`). |
 | `minSize` | `string` | yes | Minimum size of the panel as a CSS value when it is resized. |
 | `isResizable` | `boolean` | yes | Whether the panel can be resized by dragging. Defaults to `true`. |

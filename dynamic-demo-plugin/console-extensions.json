@@ -261,7 +261,9 @@
     "type": "console.app/drawer",
     "properties": {
       "id": "console-demo-plugin-drawer",
-      "panel": { "$codeRef": "appDrawerPanel.DemoAppDrawerPanel" }
+      "label": "%plugin__console-demo-plugin~Demo app drawer%",
+      "panel": { "$codeRef": "appDrawerPanel.DemoAppDrawerPanel" },
+      "headerActions": { "$codeRef": "appDrawerPanel.DemoAppDrawerHeaderActions" }
     }
   },
   {

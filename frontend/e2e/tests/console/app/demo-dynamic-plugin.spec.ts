@@ -226,48 +226,56 @@ interface ManifestResource {
 
     test('verifies app drawer extension and useAppDrawer hook', async ({ page }) => {
       const heading = page.getByRole('heading', { name: 'Utilities from Dynamic Plugin SDK' });
+      const drawer = page.getByTestId('app-drawer');
       const panel = page.getByTestId('demo-app-drawer-panel');
+      const drawerCloseButton = drawer.getByRole('button', { exact: true, name: 'Close' });
       const openButton = page.getByRole('button', { name: 'Open app drawer' });
       const closeButton = page.getByRole('button', { name: 'Close app drawer' });
 
       await consolePluginPage.navigateToTestUtilities();
       await expect(heading).toBeVisible();
-      await expect(panel).toBeHidden();
+      await expect(drawer).toBeHidden();
 
       await test.step('opens the drawer inline beside the page content', async () => {
         await openButton.click();
-        await expect(panel).toContainText('Demo app drawer');
+        await expect(drawer.getByRole('heading', { name: 'Demo app drawer' })).toBeVisible();
+        await expect(panel).toContainText('This side panel is contributed by the demo plugin.');
         await expect(closeButton).toBeVisible();
         await expect
           .poll(async () => {
             const headingBox = await heading.boundingBox();
-            const panelBox = await panel.boundingBox();
-            return headingBox && panelBox ? headingBox.x + headingBox.width <= panelBox.x : false;
+            const drawerBox = await drawer.boundingBox();
+            return headingBox && drawerBox ? headingBox.x + headingBox.width <= drawerBox.x : false;
           })
           .toBe(true);
       });
 
-      await test.step('closes the drawer from the panel onClose callback', async () => {
-        await panel.getByRole('button', { name: 'Close demo app drawer' }).click();
-        await expect(panel).toBeHidden();
+      await test.step('renders the plugin header actions', async () => {
+        await drawer.getByRole('button', { name: 'Say hello' }).click();
+        await expect(page.getByText('Hello from the demo app drawer')).toBeVisible();
+      });
+
+      await test.step('closes the drawer from the Console close button', async () => {
+        await drawerCloseButton.click();
+        await expect(drawer).toBeHidden();
         await expect(openButton).toBeVisible();
       });
 
       await test.step('toggles the drawer with useAppDrawer', async () => {
         await openButton.click();
-        await expect(panel).toBeVisible();
+        await expect(drawer).toBeVisible();
         await closeButton.click();
-        await expect(panel).toBeHidden();
+        await expect(drawer).toBeHidden();
       });
 
       await test.step('keeps the drawer open across in-app navigation', async () => {
         await openButton.click();
-        await expect(panel).toBeVisible();
+        await expect(drawer).toBeVisible();
         await new Navigation(page).clickNavLink('Demo Plugin', 'Test Consumer');
         await expect(page).toHaveURL(/\/test-consumer/);
         await expect(panel).toBeVisible();
-        await panel.getByRole('button', { name: 'Close demo app drawer' }).click();
-        await expect(panel).toBeHidden();
+        await drawerCloseButton.click();
+        await expect(drawer).toBeHidden();
       });
     });
 
