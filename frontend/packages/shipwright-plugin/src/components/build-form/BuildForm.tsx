@@ -58,7 +58,7 @@ const BuildForm: FC<BuildFormProp> = ({
     if (values.editorType === EditorType.Form) {
       setFieldValue('formData', convertBuildToFormData(watchedBuild, values).formData, false);
     }
-    setFieldValue('yamlData', safeJSToYAML(watchedBuild, '', { skipInvalid: true }), false);
+    setFieldValue('yamlData', safeJSToYAML(watchedBuild, { skipInvalid: true }), false);
     setFieldValue('resourceVersion', watchedBuild?.metadata?.resourceVersion, true);
     setFieldValue('formReloadCount', values.formReloadCount + 1);
   }, [setFieldValue, setStatus, setErrors, watchedBuild, values]);

@@ -71,7 +71,7 @@ const ChannelForm: FC<FormikProps<FormikValues> & OwnProps> = ({
       formData = { ...values.formData, ...formData, type: item, name: _.kebabCase(`${kind}`) };
       setFieldValue(
         'yamlData',
-        safeJSToYAML(getCreateChannelData(formData), 'yamlData', {
+        safeJSToYAML(getCreateChannelData(formData), {
           skipInvalid: true,
           noRefs: true,
         }),
@@ -85,14 +85,10 @@ const ChannelForm: FC<FormikProps<FormikValues> & OwnProps> = ({
   );
 
   const sanitizeToYaml = () =>
-    safeJSToYAML(
-      getCatalogChannelData(values as YamlFormSyncData<AddChannelFormData>),
-      'yamlData',
-      {
-        skipInvalid: true,
-        noRefs: true,
-      },
-    );
+    safeJSToYAML(getCatalogChannelData(values as YamlFormSyncData<AddChannelFormData>), {
+      skipInvalid: true,
+      noRefs: true,
+    });
 
   const yamlEditor = <CodeEditorField name="yamlData" showSamples onSave={handleSubmit} />;
 

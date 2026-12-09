@@ -105,7 +105,10 @@ export const SyncedEditorField: FC<SyncedEditorFieldProps> = ({
   };
 
   const handleToggleToYAML = () => {
-    const newYAML = safeJSToYAML(prune?.(formData) ?? formData, yamlData, { skipInvalid: true });
+    const newYAML = safeJSToYAML(prune?.(formData) ?? formData, {
+      fallback: yamlData,
+      skipInvalid: true,
+    });
     setFieldValue(
       yamlContext.name,
       yamlContext.sanitizeTo ? yamlContext.sanitizeTo(newYAML) : newYAML,

@@ -44,7 +44,7 @@ export const SyncedEditor: FC<SyncedEditorProps> = ({
   const { t } = useTranslation('console-shared');
   const [formData, setFormData] = useState<K8sResourceKind>(initialData);
   const [yaml, setYAML] = useState(
-    safeJSToYAML(initialData, 'yamlData', {
+    safeJSToYAML(initialData, {
       skipInvalid: true,
     }),
   );
@@ -64,7 +64,9 @@ export const SyncedEditor: FC<SyncedEditorProps> = ({
       .then((js) => {
         setSwitchError(undefined);
         handleFormDataChange(js);
-        setYAML(safeJSToYAML(prune?.(formData) ?? formData, yaml, YAML_TO_JS_OPTIONS));
+        setYAML(
+          safeJSToYAML(prune?.(formData) ?? formData, { fallback: yaml, ...YAML_TO_JS_OPTIONS }),
+        );
       })
       .catch((err) => setSwitchError(String(err)));
   };
@@ -83,7 +85,7 @@ export const SyncedEditor: FC<SyncedEditorProps> = ({
   };
 
   const handleToggleToYAML = () => {
-    setYAML(safeJSToYAML(prune?.(formData) ?? formData, yaml, YAML_TO_JS_OPTIONS));
+    setYAML(safeJSToYAML(prune?.(formData) ?? formData, { fallback: yaml, ...YAML_TO_JS_OPTIONS }));
     changeEditorType(EditorType.YAML);
   };
 

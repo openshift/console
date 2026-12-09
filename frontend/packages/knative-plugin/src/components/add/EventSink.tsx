@@ -110,14 +110,10 @@ const EventSink: FC<EventSinkProps> = ({
     data: sinkData,
   };
 
-  const initialYamlData: string = safeJSToYAML(
-    getEventSinksDepResource(initialFormData),
-    'yamlData',
-    {
-      skipInvalid: true,
-      noRefs: true,
-    },
-  );
+  const initialYamlData: string = safeJSToYAML(getEventSinksDepResource(initialFormData), {
+    skipInvalid: true,
+    noRefs: true,
+  });
 
   const catalogInitialValues: EventSinkSyncFormData = {
     editorType: EditorType.Form,

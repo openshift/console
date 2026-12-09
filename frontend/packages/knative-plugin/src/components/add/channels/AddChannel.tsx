@@ -57,7 +57,7 @@ const AddChannel: FC<Props> = ({ namespace, channels, activeApplication }) => {
     yamlData: '',
   };
 
-  const initialYamlData: string = safeJSToYAML(getCreateChannelData(initialFormData), 'yamlData', {
+  const initialYamlData: string = safeJSToYAML(getCreateChannelData(initialFormData), {
     skipInvalid: true,
     noRefs: true,
   });

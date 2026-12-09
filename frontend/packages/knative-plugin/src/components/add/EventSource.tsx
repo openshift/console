@@ -125,14 +125,10 @@ export const EventSource: FC<Props> = ({
     data: sourceData,
   };
 
-  const initialYamlData: string = safeJSToYAML(
-    getEventSourceResource(initialFormData),
-    'yamlData',
-    {
-      skipInvalid: true,
-      noRefs: true,
-    },
-  );
+  const initialYamlData: string = safeJSToYAML(getEventSourceResource(initialFormData), {
+    skipInvalid: true,
+    noRefs: true,
+  });
 
   const catalogInitialValues: EventSourceSyncFormData = {
     editorType: EditorType.Form,

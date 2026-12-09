@@ -1,4 +1,4 @@
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 
 import { expect } from '../fixtures';
 import BasePage from './base-page';

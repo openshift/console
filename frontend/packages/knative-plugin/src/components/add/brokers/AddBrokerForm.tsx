@@ -78,7 +78,7 @@ const AddBrokerForm: FC<FormikProps<AddBrokerFormYamlValues> & AddBrokerFormProp
   };
 
   const sanitizeToYaml = () =>
-    safeJSToYAML(convertFormToBrokerYaml(values.formData), 'yamlData', {
+    safeJSToYAML(convertFormToBrokerYaml(values.formData), {
       skipInvalid: true,
     });
 
