@@ -14,7 +14,9 @@ import { useParams, useLocation } from 'react-router';
 import { getBreadcrumbPath } from '@console/internal/components/utils/breadcrumbs';
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import PaneBodyGroup from '@console/shared/src/components/layout/PaneBodyGroup';
+import { ImageStreamTagModel } from '../models';
 import type { K8sResourceKind, K8sResourceKindReference } from '../module/k8s';
+import { referenceForModel } from '../module/k8s/k8s-ref';
 import { DetailsPage } from './factory/details';
 import { ExampleDockerCommandPopover } from './image-stream';
 import { ImageStreamTimeline } from './image-stream-timeline';
@@ -24,7 +26,7 @@ import { navFactory } from './utils/horizontal-nav';
 import { resourcePath } from './utils/resource-link';
 import { humanizeBinaryBytes } from './utils/units';
 
-const ImageStreamTagsReference: K8sResourceKindReference = 'ImageStreamTag';
+const ImageStreamTagsReference: K8sResourceKindReference = referenceForModel(ImageStreamTagModel);
 const ImageStreamsReference: K8sResourceKindReference = 'ImageStream';
 
 // Splits a name/value pair separated by an `=`
