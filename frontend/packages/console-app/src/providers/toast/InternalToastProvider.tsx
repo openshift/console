@@ -1,4 +1,4 @@
-import type { FC, ReactNode } from 'react';
+import type { CSSProperties, FC, ReactNode } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -40,6 +40,13 @@ interface InternalToastProviderProps {
 
 /** Stable reference to append toast alerts to the document body */
 const appendTo = () => document.body;
+
+// PatternFly toasts default to z-index 2xl, above modal dialogs (xl) and their
+// backdrops (lg). Keep them just above the masthead (md) so an open modal stays
+// readable and clickable. https://issues.redhat.com/browse/OCPBUGS-139146
+const toastAlertGroupStyle = {
+  '--pf-v6-c-alert-group--m-toast--ZIndex': 'calc(var(--pf-t--global--z-index--md) + 1)',
+} as CSSProperties;
 
 const toToastNotification = (toast: ToastRenderOptions): ToastNotification => ({
   ...toast,
@@ -249,6 +256,7 @@ export const InternalToastProvider: FC<InternalToastProviderProps> = ({
             isLiveRegion
             overflowMessage={overflowMessage}
             onOverflowClick={onOverflowClick}
+            style={toastAlertGroupStyle}
           >
             {visibleToasts.map((toast) => {
               const minimizeAsIconButton =
