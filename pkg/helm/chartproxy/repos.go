@@ -17,7 +17,7 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	"helm.sh/helm/pkg/proto/hapi/chart"
+	chart "helm.sh/helm/v4/pkg/chart/v2"
 	"helm.sh/helm/v4/pkg/registry"
 	repo "helm.sh/helm/v4/pkg/repo/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -99,7 +99,21 @@ func validateRepoURL(ctx context.Context, u *url.URL) error {
 	}
 }
 
+// httpClient is used for classic Helm index.yaml fetches. Redirects must keep
+// an index fetch shape so an index request cannot be steered onto a chart or
+// other URL.
 func httpClient(tlsConfig *tls.Config) (*http.Client, error) {
+	return newHTTPClient(tlsConfig, true)
+}
+
+// ociHTTPClient is used for OCI registry tag listing and pulls. Registries
+// often redirect blob downloads to a CDN whose path is not index-shaped
+// (e.g. Docker Hub → CloudFront), so index-shape enforcement does not apply.
+func ociHTTPClient(tlsConfig *tls.Config) (*http.Client, error) {
+	return newHTTPClient(tlsConfig, false)
+}
+
+func newHTTPClient(tlsConfig *tls.Config, requireIndexRedirect bool) (*http.Client, error) {
 	dialer := &net.Dialer{Timeout: 5 * time.Second}
 	tr := &http.Transport{
 		TLSClientConfig: tlsConfig,
@@ -131,7 +145,7 @@ func httpClient(tlsConfig *tls.Config) (*http.Client, error) {
 			if utils.HTTPSDowngraded(req) {
 				return errors.New("redirect from https to http is not allowed")
 			}
-			if utils.FetchShape(req.URL) != "index" {
+			if requireIndexRedirect && utils.FetchShape(req.URL) != "index" {
 				return errInvalidIndexURL
 			}
 			if len(via) > 0 && req.URL.Host != via[0].URL.Host {
@@ -435,6 +449,9 @@ func (b helmRepoGetter) unmarshallConfig(repo unstructured.Unstructured, namespa
 	}
 
 	h.httpClient = func() (*http.Client, error) {
+		if h.URL != nil && h.URL.Scheme == "oci" {
+			return ociHTTPClient(tlsClientConfig)
+		}
 		return httpClient(tlsClientConfig)
 	}
 	return h, nil

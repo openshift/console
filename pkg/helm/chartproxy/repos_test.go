@@ -1075,6 +1075,27 @@ func TestHTTPClientAllowsReleaseAssetIndex(t *testing.T) {
 	require.EqualError(t, client.CheckRedirect(elsewhere, []*http.Request{original}), "invalid index URL")
 }
 
+func TestOCIHTTPClientAllowsCDNBlobRedirect(t *testing.T) {
+	client, err := ociHTTPClient(nil)
+	require.NoError(t, err)
+
+	registry, err := http.NewRequest(http.MethodGet, "https://registry-1.docker.io/v2/bitnamicharts/nginx/blobs/sha256:abc", nil)
+	require.NoError(t, err)
+	// Docker Hub redirects blob fetches to CloudFront; path is not index-shaped.
+	cdn, err := http.NewRequest(http.MethodGet, "https://production.cloudfront.docker.com/registry-v2/docker/registry/v2/blobs/sha256/23/2336da8c5c33df28f1344cb5e8cdc915c6de7dce364ac9cadd6d1c9d99ffe462/data?Expires=1&Signature=x&Key-Pair-Id=K", nil)
+	require.NoError(t, err)
+	require.NoError(t, client.CheckRedirect(cdn, []*http.Request{registry}))
+
+	down, err := http.NewRequest(http.MethodGet, "http://production.cloudfront.docker.com/registry-v2/blobs/sha256:abc", nil)
+	require.NoError(t, err)
+	down.Response = &http.Response{Request: registry}
+	require.EqualError(t, client.CheckRedirect(down, []*http.Request{registry}), "redirect from https to http is not allowed")
+
+	loopback, err := http.NewRequest(http.MethodGet, "https://127.0.0.1/v2/blobs/sha256:abc", nil)
+	require.NoError(t, err)
+	require.ErrorIs(t, client.CheckRedirect(loopback, []*http.Request{registry}), utils.ErrDisallowedHost)
+}
+
 func TestHelmRepo_IndexFileSanitizesFetchErrors(t *testing.T) {
 	t.Run("closed port matches a missing index", func(t *testing.T) {
 		ln, err := net.Listen("tcp", "127.0.0.1:0")
