@@ -285,6 +285,6 @@ describe('HelmInstallUpgradeForm', () => {
       />,
     );
 
-    expect(screen.getByText('Secret for basic authentication')).toBeVisible();
+    expect(screen.getByText('Secret for Basic authentication')).toBeVisible();
   });
 });

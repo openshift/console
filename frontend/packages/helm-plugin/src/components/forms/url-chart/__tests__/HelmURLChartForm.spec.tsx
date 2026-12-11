@@ -149,10 +149,10 @@ describe('HelmURLChartForm', () => {
     expect(screen.getByLabelText('Chart version')).toBeVisible();
   });
 
-  it('should render the Secret for basic authentication dropdown', () => {
+  it('should render the Secret for Basic authentication dropdown', () => {
     renderWithProviders(<HelmURLChartForm {...defaultProps} />);
 
-    expect(screen.getByText('Secret for basic authentication')).toBeVisible();
+    expect(screen.getByText('Secret for Basic authentication')).toBeVisible();
   });
 
   it('should render Next as the submit button label', () => {

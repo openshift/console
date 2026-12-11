@@ -132,7 +132,7 @@
   "Save": "Save",
   "Scope type": "Scope type",
   "Secret \"{{secretName}}\" was not found in this namespace. Select an existing Secret or create one.": "Secret \"{{secretName}}\" was not found in this namespace. Select an existing Secret or create one.",
-  "Secret for basic authentication": "Secret for basic authentication",
+  "Secret for Basic authentication": "Secret for Basic authentication",
   "Secret name": "Secret name",
   "Secret password or token": "Secret password or token",
   "Secret username": "Secret username",
