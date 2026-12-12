@@ -176,6 +176,11 @@ export enum MenuOptionType {
 }
 
 export type ActionServiceProviderProps = {
+  /**
+   * The action context: a map of context IDs to scopes. Provider hooks are
+   * re-run when this object's identity changes; scopes that mutate in place
+   * are only re-read when a new context object is passed.
+   */
   context: ActionContext;
   children: (service: ActionService) => ReactNode;
 };

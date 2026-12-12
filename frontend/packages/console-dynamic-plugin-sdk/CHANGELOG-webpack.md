@@ -10,6 +10,15 @@ Console, use `4.x.0-prerelease.n` packages.
 For older 1.x plugin SDK packages, refer to "OpenShift Console Versions vs SDK Versions"
 compatibility table in [Console dynamic plugins README](./README.md).
 
+## 5.2.0.prerelease.1 - TBD
+
+- Add `react/jsx-dev-runtime` to Console provided shared modules; in Console builds that do not
+  share it directly, it is provided as an alias of `react/jsx-runtime` ([CONSOLE-5509], [#17469])
+- Upgrade the Console provided `react`, `react-dom`, and `react/jsx-runtime` shared modules from
+  React 18 to React 19 ([CONSOLE-5509], [#17469])
+- Upgrade `react-router` from v7 to v8 and `react-i18next` from v16 to v18 ([CONSOLE-5509],
+  [#17469])
+
 ## 5.1.0 - 2026-12-14
 
 > Initial release for OCP Console 5.1.
@@ -199,6 +208,7 @@ compatibility table in [Console dynamic plugins README](./README.md).
 [CONSOLE-5065]: https://issues.redhat.com/browse/CONSOLE-5065
 [CONSOLE-5135]: https://issues.redhat.com/browse/CONSOLE-5135
 [CONSOLE-5423]: https://issues.redhat.com/browse/CONSOLE-5423
+[CONSOLE-5509]: https://issues.redhat.com/browse/CONSOLE-5509
 [CONSOLE-5571]: https://issues.redhat.com/browse/CONSOLE-5571
 [CONSOLE-5576]: https://issues.redhat.com/browse/CONSOLE-5576
 [OCPBUGS-30762]: https://issues.redhat.com/browse/OCPBUGS-30762
@@ -257,4 +267,5 @@ compatibility table in [Console dynamic plugins README](./README.md).
 [#17318]: https://github.com/openshift/console/pull/17318
 [#17439]: https://github.com/openshift/console/pull/17439
 [#17462]: https://github.com/openshift/console/pull/17462
+[#17469]: https://github.com/openshift/console/pull/17469
 [#17507]: https://github.com/openshift/console/pull/17507

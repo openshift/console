@@ -1,5 +1,5 @@
 import type { ComponentProps, MouseEvent, ComponentType, FC } from 'react';
-import { useContext, useState, useCallback, useMemo } from 'react';
+import { useContext, useState, useCallback } from 'react';
 import type { GraphElement } from '@patternfly/react-topology';
 import { ElementContext, ContextMenu } from '@patternfly/react-topology';
 import { observer } from 'mobx-react';
@@ -38,13 +38,9 @@ const withContextMenu =
         );
       }, []);
 
-      // Memoize the action context to prevent unnecessary re-renders of ActionServiceProvider
-      // Only recompute when the context menu is opened (reference changes from null to a value)
-      const memoizedActionContext = useMemo(
-        () => (reference ? actionContext(element as E) : null),
-        // eslint-disable-next-line react-hooks-js/exhaustive-deps
-        [!!reference],
-      );
+      // Recomputed every render while the menu is open: ActionServiceProvider
+      // re-runs provider hooks only when the context prop identity changes
+      const actionContextValue = reference ? actionContext(element as E) : null;
 
       return (
         <>
@@ -53,8 +49,8 @@ const withContextMenu =
             onContextMenu={onContextMenu}
             contextMenuOpen={!!reference}
           />
-          {memoizedActionContext ? (
-            <ActionServiceProvider context={memoizedActionContext}>
+          {actionContextValue ? (
+            <ActionServiceProvider context={actionContextValue}>
               {({ options, loaded }) =>
                 loaded ? (
                   <ContextMenu

@@ -4,7 +4,9 @@
 
 import type { getSharedScope } from '../packages/console-dynamic-plugin-sdk/src/runtime/plugin-shared-modules';
 
-// Console's plugin initialization aliases react-router in the default share scope.
+// Console's plugin initialization aliases react-router in the default share scope
+// and requires react/jsx-runtime to be shared (monkeyPatchSharedScope throws
+// without it). Eager share entries resolve synchronously, matching production.
 const mockDefaultScope: ReturnType<typeof getSharedScope> = {
   'react-router': {
     '0.0.0': {
@@ -12,6 +14,19 @@ const mockDefaultScope: ReturnType<typeof getSharedScope> = {
       eager: true,
       loaded: 1,
       get: jest.fn(async () => () => ({})),
+    },
+  },
+  'react/jsx-runtime': {
+    '19.3.1': {
+      from: 'openshift-console',
+      eager: true,
+      loaded: 1,
+      // Eager shares resolve synchronously; the declaration types get as Promise-returning
+      get: (() => () => ({
+        Fragment: Symbol.for('react.fragment'),
+        jsx: () => null,
+        jsxs: () => null,
+      })) as unknown as () => Promise<unknown>,
     },
   },
 };
