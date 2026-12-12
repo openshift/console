@@ -1,5 +1,13 @@
 import type { SetStateAction, Dispatch } from 'react';
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useSyncExternalStoreWithSelector } from 'use-sync-external-store/with-selector';
 import type { UserSettingsSnapshot } from '@console/app/src/providers/user-preferences/UserPreferenceContext';
 import { UserPreferenceContext } from '@console/app/src/providers/user-preferences/UserPreferenceContext';
@@ -7,6 +15,9 @@ import type { UseUserPreference } from '@console/dynamic-plugin-sdk';
 import { deserializeData, serializeData } from '../utils/user-settings';
 
 const sanitizeKey = (key: string): string => key?.replace(/[^-._a-zA-Z0-9]/g, '_');
+
+const readValue = <T>(raw: string | undefined, defaultValue: T | undefined): T =>
+  (raw !== undefined ? deserializeData(raw) : defaultValue) as T;
 
 type SelectedState = {
   value?: string;
@@ -66,10 +77,8 @@ export const useUserPreference: UseUserPreference = <T>(
   );
   const { loaded } = selected;
 
-  const readStoreValue = (): T | undefined => {
-    const raw = store.getSnapshot().data[sanitizedKey];
-    return (raw !== undefined ? deserializeData(raw) : frozenDefault) as T;
-  };
+  const readStoreValue = (): T | undefined =>
+    readValue(store.getSnapshot().data[sanitizedKey], frozenDefault);
 
   // Local copy of the value: the source of truth for what the hook returns. It
   // is seeded from the store once loaded and thereafter changed only by the
@@ -116,9 +125,16 @@ export const useUserPreference: UseUserPreference = <T>(
   // Mirror the latest value into a ref so the setter can read it without being
   // re-created on every value change.
   const valueRef = useRef<T | undefined>(value);
-  useEffect(() => {
+  useLayoutEffect(() => {
     valueRef.current = value;
   }, [value]);
+
+  // Lets a failed write tell whether it is still this hook's latest write for its key.
+  const writeCountRef = useRef(0);
+  const keyRef = useRef<string>(sanitizedKey);
+  useLayoutEffect(() => {
+    keyRef.current = sanitizedKey;
+  }, [sanitizedKey]);
 
   // Persist the default value into the ConfigMap when the key is missing.
   useEffect(() => {
@@ -143,17 +159,28 @@ export const useUserPreference: UseUserPreference = <T>(
 
   const setUserPreference = useCallback<Dispatch<SetStateAction<T>>>(
     (action: SetStateAction<T>) => {
-      const previousValue = valueRef.current;
       const newValue =
-        typeof action === 'function' ? (action as (prevState: T) => T)(previousValue as T) : action;
+        typeof action === 'function'
+          ? (action as (prevState: T) => T)(valueRef.current as T)
+          : action;
+      // Updated immediately so further updates before the next render build on it.
+      valueRef.current = newValue;
       setValue(newValue);
       if (store.getSnapshot().loaded) {
+        writeCountRef.current += 1;
+        const write = writeCountRef.current;
         store.updateKey(sanitizedKey, serializeData(newValue)).catch(() => {
-          setValue(previousValue);
+          if (write !== writeCountRef.current || keyRef.current !== sanitizedKey) {
+            return;
+          }
+          // The store has reverted the key to its latest durable value.
+          const reverted = readValue(store.getSnapshot().data[sanitizedKey], frozenDefault);
+          valueRef.current = reverted;
+          setValue(reverted);
         });
       }
     },
-    [sanitizedKey, store],
+    [sanitizedKey, store, frozenDefault],
   );
 
   return [value as T, setUserPreference, loaded && seeded];
