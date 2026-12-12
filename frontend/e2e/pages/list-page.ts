@@ -1,7 +1,142 @@
-import { type Locator, expect } from '@playwright/test';
+import { type Locator, type Page, type Request, expect } from '@playwright/test';
 
 import BasePage from './base-page';
 import { escapeRegExp } from '../utils/selector-utils';
+
+/** Saved widths by table ID and column ID, as stored by useConsoleDataViewResizableColumns. */
+type ColumnWidths = Record<string, Record<string, number>>;
+
+// COLUMN_WIDTH_USER_PREFERENCE_KEY in @console/shared.
+const COLUMN_WIDTHS_KEY = 'console.tableColumnsWidth';
+// User settings key in localStorage when SERVER_FLAGS.userSettingsLocation is 'localstorage'.
+const LOCAL_USER_SETTINGS_KEY = 'console-user-settings';
+const USER_SETTINGS_CONFIG_MAPS_PATH =
+  'api/kubernetes/api/v1/namespaces/openshift-console-user-settings/configmaps/';
+const DATA_VIEW_TEST_ID_PREFIX = 'console-data-view-';
+
+/** Waits for and reads the saved width of one ConsoleDataView column in the user's settings. */
+class SavedColumnWidth {
+  private configMapURL?: string;
+
+  private constructor(
+    private readonly page: Page,
+    private readonly tableID: string,
+    private readonly columnID: string,
+    private readonly configMapsURL: string,
+    private readonly usesLocalStorage: boolean,
+  ) {}
+
+  static async create(header: Locator, columnID: string): Promise<SavedColumnWidth> {
+    const page = header.page();
+    const dataViewTestID = await header
+      .locator(`xpath=ancestor::*[starts-with(@data-test, "${DATA_VIEW_TEST_ID_PREFIX}")][1]`)
+      .getAttribute('data-test', { timeout: 30_000 });
+    const tableID = dataViewTestID?.slice(DATA_VIEW_TEST_ID_PREFIX.length);
+    if (!tableID) {
+      throw new Error(`No ConsoleDataView ID found for the ${columnID} column`);
+    }
+    const { basePath, userSettingsLocation } = await page.evaluate(() => ({
+      basePath: window.SERVER_FLAGS.basePath,
+      userSettingsLocation: window.SERVER_FLAGS.userSettingsLocation,
+    }));
+    const configMapsURL = new URL(`${basePath}${USER_SETTINGS_CONFIG_MAPS_PATH}`, page.url()).href;
+    return new SavedColumnWidth(
+      page,
+      tableID,
+      columnID,
+      configMapsURL,
+      userSettingsLocation === 'localstorage',
+    );
+  }
+
+  /**
+   * Runs `action` and returns the column width that its user-settings write saved. In
+   * ConfigMap mode this waits past 429 retries for the write whose width satisfies
+   * `isExpected`, fails if that write does not succeed, and times out after 30s if no such
+   * write completes (for example, when it is aborted or every retry is throttled).
+   */
+  async waitForSave(
+    action: () => Promise<void>,
+    isExpected: (width: number | undefined) => boolean,
+  ): Promise<number | undefined> {
+    if (this.usesLocalStorage) {
+      let width: number | undefined;
+      await action();
+      await expect
+        .poll(async () => isExpected((width = await this.read())), { timeout: 30_000 })
+        .toBe(true);
+      return width;
+    }
+    const [response] = await Promise.all([
+      this.page
+        .waitForResponse(
+          (r) => {
+            const widths = this.writtenWidths(r.request());
+            return r.status() !== 429 && widths !== undefined && isExpected(this.widthIn(widths));
+          },
+          { timeout: 30_000 },
+        )
+        .catch((error: Error) => {
+          if (error.name !== 'TimeoutError') {
+            throw error;
+          }
+          throw new Error(
+            `No successful user settings write for the ${this.columnID} column within 30s`,
+            { cause: error },
+          );
+        }),
+      action(),
+    ]);
+    expect(
+      response.ok(),
+      `user settings write for the ${this.columnID} column returned HTTP ${response.status()}`,
+    ).toBe(true);
+    this.configMapURL = response.url();
+    return this.widthIn(this.writtenWidths(response.request()));
+  }
+
+  /** Waits until the user settings hold `width`; `undefined` means no saved width. */
+  async expectSaved(width: number | undefined): Promise<void> {
+    await expect(async () => {
+      expect(await this.read(), `saved width of ${this.columnID} in ${this.tableID}`).toBe(width);
+    }).toPass({ timeout: 30_000 });
+  }
+
+  private widthIn(widths: ColumnWidths | undefined): number | undefined {
+    return widths?.[this.tableID]?.[this.columnID];
+  }
+
+  // Column widths sent by a PATCH of the user's own settings ConfigMap, if `request` is one.
+  private writtenWidths(request: Request): ColumnWidths | undefined {
+    const url = request.url();
+    const isUserSettings = this.configMapURL
+      ? url === this.configMapURL
+      : url.startsWith(this.configMapsURL) &&
+        /^user-settings-[^/?#]+$/.test(url.slice(this.configMapsURL.length));
+    if (request.method() !== 'PATCH' || !isUserSettings) {
+      return undefined;
+    }
+    const value = request.postDataJSON()?.data?.[COLUMN_WIDTHS_KEY];
+    return typeof value === 'string' ? JSON.parse(value) : undefined;
+  }
+
+  private async read(): Promise<number | undefined> {
+    if (this.usesLocalStorage) {
+      const settings = await this.page.evaluate(
+        (key) => JSON.parse(localStorage.getItem(key) ?? '{}'),
+        LOCAL_USER_SETTINGS_KEY,
+      );
+      return this.widthIn(settings[COLUMN_WIDTHS_KEY]);
+    }
+    if (!this.configMapURL) {
+      throw new Error('No user settings ConfigMap write has been observed yet');
+    }
+    const response = await this.page.request.get(this.configMapURL);
+    expect(response.ok(), `GET ${this.configMapURL} returned HTTP ${response.status()}`).toBe(true);
+    const value = (await response.json()).data?.[COLUMN_WIDTHS_KEY];
+    return this.widthIn(value ? JSON.parse(value) : undefined);
+  }
+}
 
 export class ListPage extends BasePage {
   private readonly pageHeading: Locator = this.page.getByTestId('page-heading').locator('h1');
@@ -18,6 +153,7 @@ export class ListPage extends BasePage {
   private readonly resourceRows = this.page.getByTestId('resource-row');
   private readonly nameFilter = this.page.getByTestId('name-filter-input');
   private readonly createButton = this.page.getByTestId('item-create');
+  private readonly resetColumnWidthsButton = this.page.getByTestId('reset-column-widths');
 
   get heading(): Locator {
     return this.pageHeading;
@@ -79,15 +215,35 @@ export class ListPage extends BasePage {
         const w = parseFloat(el.style.minWidth);
         return Number.isNaN(w) ? el.getBoundingClientRect().width : w;
       });
+    const savedWidth = await SavedColumnWidth.create(header, columnId);
+    const isReset = (width: number | undefined) => width === undefined;
+    const isResized = (width: number | undefined) => width !== undefined;
 
-    await this.robustClick(this.page.getByTestId('reset-column-widths'));
+    await savedWidth.waitForSave(() => this.robustClick(this.resetColumnWidthsButton), isReset);
+    await savedWidth.expectSaved(undefined);
     const initialWidth = await getWidth();
 
+    // Each step is saved before the next one so that the writes cannot be reordered.
+    let finalWidth: number | undefined;
     for (let step = 0; step < 8; step++) {
-      await resizeButton.press('Shift+ArrowRight');
+      finalWidth = await savedWidth.waitForSave(
+        () => resizeButton.press('Shift+ArrowRight'),
+        isResized,
+      );
     }
     await expect.poll(getWidth).toBeGreaterThan(initialWidth);
-    const resizedWidth = await getWidth();
+    // CSS serializes min-width to six significant digits, hence the 0.01px tolerance.
+    let sample: number | undefined;
+    await expect(async () => {
+      const previousSample = sample;
+      sample = await getWidth();
+      expect(sample, `${columnId} column width settled`).toBe(previousSample);
+      expect(Math.abs(sample - finalWidth), `${columnId} column width vs saved width`).toBeLessThan(
+        0.01,
+      );
+    }).toPass({ timeout: 30_000 });
+    const resizedWidth = sample;
+    await savedWidth.expectSaved(finalWidth);
     await this.page.reload();
     await this.waitForRows();
     // The persisted width depends on user settings (ConfigMap-backed on a real
@@ -99,7 +255,7 @@ export class ListPage extends BasePage {
     const restoredWidth = await getWidth();
     expect(Math.abs(restoredWidth - resizedWidth)).toBeLessThanOrEqual(4);
 
-    await this.robustClick(this.page.getByTestId('reset-column-widths'));
+    await savedWidth.waitForSave(() => this.robustClick(this.resetColumnWidthsButton), isReset);
     // The reset also persists user settings asynchronously.
     await expect.poll(getWidth, { timeout: 30_000 }).toBeLessThanOrEqual(initialWidth + 4);
   }
