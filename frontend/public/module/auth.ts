@@ -128,8 +128,12 @@ export const authSvc = {
           authSvc.logoutRedirect(next);
         }
       })
-      .catch(() => {
-        authSvc.logoutRedirect(next);
+      .catch((error) => {
+        if (isKubeAdmin && error?.code === 500) {
+          authSvc.logoutKubeAdmin();
+        } else {
+          authSvc.logoutRedirect(next);
+        }
       });
   }),
 
