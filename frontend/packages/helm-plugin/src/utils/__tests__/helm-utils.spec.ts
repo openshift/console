@@ -104,14 +104,14 @@ describe('Helm releases Utils', () => {
     expect(getChartURL(mockHelmChartData, '99.99.99', 'nonexistent')).toBeUndefined();
   });
 
-  it('should return the chart versions, concatenated with the App Version, available for the helm chart', () => {
+  it('should return the chart versions, concatenated with the App version, available for the helm chart', () => {
     const chartVersions = getChartVersions(mockHelmChartData, t);
     expect(chartVersions).toEqual({
-      '1.0.1--IBM Helm Repo': '1.0.1 / App Version 3.10.5 (Provided by IBM Helm Repo)',
-      '1.0.1--Red Hat Helm Repo': '1.0.1 / App Version 3.10.5 (Provided by Red Hat Helm Repo)',
+      '1.0.1--IBM Helm Repo': '1.0.1 / App version 3.10.5 (Provided by IBM Helm Repo)',
+      '1.0.1--Red Hat Helm Repo': '1.0.1 / App version 3.10.5 (Provided by Red Hat Helm Repo)',
       '1.0.2--IBM Helm Repo': '1.0.2 (Provided by IBM Helm Repo)',
       '1.0.2--Red Hat Helm Repo': '1.0.2 (Provided by Red Hat Helm Repo)',
-      '1.0.3--IBM Helm Repo': '1.0.3 / App Version 3.12 (Provided by IBM Helm Repo)',
+      '1.0.3--IBM Helm Repo': '1.0.3 / App version 3.12 (Provided by IBM Helm Repo)',
     });
   });
 

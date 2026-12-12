@@ -49,7 +49,7 @@ const HelmReleaseHistoryKebab: FC<HelmReleaseHistoryKebabProps> = ({ obj }) => {
       actions={[
         {
           id: 'helm-rollback-modal-action',
-          label: t('Rollback to Revision {{revision}}', { revision }),
+          label: t('Rollback to revision {{revision}}', { revision }),
           cta: () => openRollbackConfirm(),
         },
       ]}
