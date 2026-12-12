@@ -255,7 +255,7 @@ const softwareCatalog: AddActionGroupExtension = {
   pluginName: '@console/dev-console',
   properties: {
     id: 'developer-catalog',
-    name: 'Software Catalog',
+    name: 'Software catalog',
     insertBefore: 'git-repository',
   },
   type: 'dev-console.add/action-group',

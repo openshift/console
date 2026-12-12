@@ -61,7 +61,7 @@ test.describe(
           'Cluster Settings',
           'Namespaces',
           'Custom Resource Definitions',
-          'Software Catalog',
+          'Software catalog',
           'Persistent Volumes',
         ]) {
           await expect(sidebar.getByRole('link', { name: link })).not.toBeAttached();
