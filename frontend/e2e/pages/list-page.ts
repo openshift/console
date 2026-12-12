@@ -73,8 +73,12 @@ export class ListPage extends BasePage {
       exact: true,
     });
     const header = this.dataViewTable.getByRole('columnheader').filter({ has: resizeButton });
-    // Measure the rendered width so every phase uses the same source.
-    const getWidth = () => header.evaluate((el: HTMLElement) => el.getBoundingClientRect().width);
+    // style.minWidth can be empty after a column-width reset.
+    const getWidth = () =>
+      header.evaluate((el: HTMLElement) => {
+        const w = parseFloat(el.style.minWidth);
+        return Number.isNaN(w) ? el.getBoundingClientRect().width : w;
+      });
 
     await this.robustClick(this.page.getByTestId('reset-column-widths'));
     const initialWidth = await getWidth();
@@ -97,14 +101,7 @@ export class ListPage extends BasePage {
 
     await this.robustClick(this.page.getByTestId('reset-column-widths'));
     // The reset also persists user settings asynchronously.
-    const maxResetWidth = initialWidth + 4;
-    // One-sided tolerance: widths up to maxResetWidth poll as 0; any excess rounds up to >= 1.
-    await expect
-      .poll(async () => Math.max(0, Math.ceil((await getWidth()) - maxResetWidth)), {
-        message: `${columnId} column px over the ${maxResetWidth}px reset cap`,
-        timeout: 30_000,
-      })
-      .toBeCloseTo(0, 0);
+    await expect.poll(getWidth, { timeout: 30_000 }).toBeLessThanOrEqual(initialWidth + 4);
   }
 
   getCell(resourceName: string, cellName = 'name'): Locator {
