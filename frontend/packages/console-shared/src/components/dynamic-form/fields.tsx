@@ -1,5 +1,5 @@
 import type { FC, ReactNode } from 'react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AccordionContent,
   AccordionItem,
@@ -27,7 +27,7 @@ import {
 } from '@console/operator-lifecycle-manager/src/components/descriptors/spec/affinity';
 import { MatchExpressions } from '@console/operator-lifecycle-manager/src/components/descriptors/spec/match-expressions';
 import { ResourceRequirements } from '@console/operator-lifecycle-manager/src/components/descriptors/spec/resource-requirements';
-import { hasNoFields, useSchemaDescription, useSchemaLabel } from './utils';
+import { hasNoFields, isSinglePropertyObject, useSchemaDescription, useSchemaLabel } from './utils';
 
 const { SchemaField } = getDefaultRegistry().fields;
 
@@ -382,6 +382,81 @@ const DropdownField: FC<FieldProps> = ({
   );
 };
 
+// Renders a selection UI for JSON Schema objects that use `maxProperties: 1` to express a
+// discriminated union (e.g. ClusterSecretStore spec.provider). A dropdown lets the user pick
+// exactly one active property; only that property's sub-form is shown, and onChange always emits
+// an object with only the selected key — preventing multiple providers from being injected.
+const SinglePropertyObjectField: FC<FieldProps> = (props) => {
+  const { t } = useTranslation('console-shared');
+  const { schema, formData = {}, onChange, fieldPathId, uiSchema, name, required = false } = props;
+  const propertyNames = _.keys(schema.properties ?? {});
+
+  // Prefer a key already present in formData; otherwise fall back to the first defined property.
+  const initialKey =
+    propertyNames.find((key) => !_.isUndefined(formData?.[key])) ?? propertyNames[0];
+  const [selectedKey, setSelectedKey] = useState<string>(initialKey);
+
+  const dropdownItems = _.fromPairs(propertyNames.map((key) => [key, key]));
+
+  // On mount, if formData already contains more than one provider key (e.g. from alm-examples),
+  // immediately normalize it to only the initialKey so stale keys are stripped before the user
+  // interacts with the form.
+  useEffect(() => {
+    if (_.keys(formData).filter((k) => propertyNames.includes(k)).length > 1) {
+      updateField(onChange, fieldPathId, { [initialKey]: formData[initialKey] ?? {} });
+    }
+    // Run only on mount — initialKey and propertyNames are stable for a given schema
+    // eslint-disable-next-line react-hooks-js/exhaustive-deps
+  }, []);
+
+  const handleKeyChange = (newKey: string) => {
+    setSelectedKey(newKey);
+    // Clear all providers and initialise the newly selected one so its sub-form renders with
+    // schema defaults rather than stale data from a previous selection.
+    updateField(onChange, fieldPathId, { [newKey]: formData?.[newKey] ?? {} });
+  };
+
+  const handleSubFormChange: FieldProps['onChange'] = (newSubData) => {
+    updateField(onChange, fieldPathId, { [selectedKey]: newSubData });
+  };
+
+  const selectedPropertySchema = (schema.properties?.[selectedKey] ?? {}) as JSONSchema7;
+  const subFieldPathId = {
+    $id: `${fieldPathId.$id}_${selectedKey}`,
+    path: [...fieldPathId.path, selectedKey],
+  };
+
+  return (
+    <FieldSet
+      defaultLabel={name}
+      fieldPathId={fieldPathId}
+      required={required}
+      schema={schema}
+      uiSchema={uiSchema}
+    >
+      <ConsoleSelect
+        id={`${fieldPathId.$id}_key`}
+        title={t('Select {{title}}', { title: name || schema.title })}
+        selectedKey={selectedKey}
+        items={dropdownItems}
+        onChange={handleKeyChange}
+      />
+      {!_.isEmpty(selectedPropertySchema) && (
+        <SchemaField
+          {...props}
+          name={selectedKey}
+          fieldPathId={subFieldPathId}
+          schema={selectedPropertySchema}
+          uiSchema={uiSchema?.[selectedKey] ?? {}}
+          formData={formData?.[selectedKey]}
+          onChange={handleSubFormChange}
+          required={false}
+        />
+      )}
+    </FieldSet>
+  );
+};
+
 const CustomSchemaField: FC<FieldProps> = (props) => {
   // If the provided schema will not generate any form field elements, return null.
   // To check that, it's required to resolving definition references ($ref) in the
@@ -403,6 +478,13 @@ const CustomSchemaField: FC<FieldProps> = (props) => {
 
   if (hasNoFields(resolvedSchema, uiSchema)) {
     return null;
+  }
+
+  // Intercept objects that use maxProperties: 1 to express a single-choice discriminated union
+  // (e.g. ClusterSecretStore spec.provider). Render a dedicated selection UI so that only the
+  // chosen property is included in the form data instead of all properties with their defaults.
+  if (isSinglePropertyObject(resolvedSchema)) {
+    return <SinglePropertyObjectField {...props} schema={resolvedSchema} />;
   }
 
   return <SchemaField {...props} />;
