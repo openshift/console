@@ -2,7 +2,6 @@ import type { FunctionComponent } from 'react';
 import { useState, useMemo, useCallback } from 'react';
 import type { FormikHelpers } from 'formik';
 import { Formik } from 'formik';
-import { safeLoad } from 'js-yaml';
 import type { JSONSchema7 } from 'json-schema';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
@@ -16,6 +15,7 @@ import { prune } from '@console/shared/src/components/dynamic-form/utils';
 import { EditorType } from '@console/shared/src/components/synced-editor/editor-toggle';
 import { ALL_NAMESPACES_KEY } from '@console/shared/src/constants/common';
 import { coFetchJSON } from '@console/shared/src/utils/console-fetch';
+import { safeYAMLToJS } from '@console/shared/src/utils/yaml';
 import type { HelmChart, HelmRelease } from '../../../types/helm-types';
 import {
   getChartValuesYAML,
@@ -153,7 +153,7 @@ const HelmURLChartInstallPage: FunctionComponent = () => {
       }
     } else if (yamlData) {
       try {
-        valuesObj = safeLoad(yamlData) as Record<string, unknown>;
+        valuesObj = safeYAMLToJS<Record<string, unknown>>(yamlData, { swallowExceptions: false });
       } catch (err) {
         actions.setStatus({
           submitError: t('Invalid YAML - {{errorText}}', { errorText: err.toString() }),

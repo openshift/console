@@ -12,7 +12,6 @@ import {
   SelectList,
   MenuToggle,
 } from '@patternfly/react-core';
-import { safeDump } from 'js-yaml';
 import { useTranslation } from 'react-i18next';
 import type { Perspective as PerspectiveExtension } from '@console/dynamic-plugin-sdk/src';
 import { isPerspective } from '@console/dynamic-plugin-sdk/src';
@@ -31,6 +30,7 @@ import type {
   Perspective,
 } from '@console/shared/src/utils/override-perspectives';
 import { PerspectiveVisibilityState } from '@console/shared/src/utils/override-perspectives';
+import { safeJSToYAML } from '@console/shared/src/utils/yaml';
 
 type PerspectivesConsoleConfig = K8sResourceKind & {
   spec: {
@@ -168,7 +168,7 @@ const PerspectiveVisibilitySelect: FC<{
       {selection === 'Custom' && value?.accessReview && (
         <ExpandableSection toggleText={t('Access review rules')}>
           <CodeBlock>
-            <CodeBlockCode>{safeDump(value.accessReview)}</CodeBlockCode>
+            <CodeBlockCode>{safeJSToYAML(value.accessReview)}</CodeBlockCode>
           </CodeBlock>
         </ExpandableSection>
       )}

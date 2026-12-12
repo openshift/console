@@ -78,7 +78,7 @@ export const PDBFormPage: FC = () => {
         hideHeader
         onChange={onChange}
         match={match}
-        template={safeJSToYAML(yamlData, 'yamlData', {
+        template={safeJSToYAML(yamlData, {
           skipInvalid: true,
         })}
         isCreate={!existingResource}

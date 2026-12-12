@@ -28,7 +28,7 @@ const EditBuild: FC<EditBuildProps> = ({ heading, build: watchedBuild, namespace
   const { t } = useTranslation('shipwright-plugin');
   const [initialValues] = useState<BuildFormikValues>(() => {
     const values = convertBuildToFormData(watchedBuild);
-    values.yamlData = safeJSToYAML(watchedBuild, '', { skipInvalid: true });
+    values.yamlData = safeJSToYAML(watchedBuild, { skipInvalid: true });
     values.resourceVersion = watchedBuild?.metadata?.resourceVersion;
     values.formReloadCount = 0;
     return values;

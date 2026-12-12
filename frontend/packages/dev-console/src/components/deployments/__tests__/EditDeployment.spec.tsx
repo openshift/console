@@ -78,8 +78,9 @@ jest.mock('@console/shared/src/components/formik-fields/CodeEditorField', () => 
   CodeEditorField: () => 'Mock Code Editor',
 }));
 
-jest.mock('js-yaml', () => ({
-  safeLoad: jest.fn().mockReturnValue({}),
+jest.mock('@console/shared/src/utils/yaml', () => ({
+  ...jest.requireActual('@console/shared/src/utils/yaml'),
+  safeYAMLToJS: jest.fn().mockReturnValue({}),
 }));
 
 jest.mock('react-i18next', () => ({

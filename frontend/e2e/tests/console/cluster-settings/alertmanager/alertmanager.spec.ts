@@ -1,5 +1,5 @@
 import { test, expect } from '../../../../fixtures';
-import jsYaml from 'js-yaml';
+import * as jsYaml from 'js-yaml';
 import { AlertmanagerPage, getGlobalsAndReceiverConfig } from '../../../../pages/alertmanager-page';
 import KubernetesClient from '../../../../clients/kubernetes-client';
 import { resetAlertmanagerConfig } from './alertmanager-test-utils';

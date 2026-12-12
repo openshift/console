@@ -34,7 +34,7 @@ const EditBuildConfig: FC<EditBuildConfigProps> = ({
 
   const [initialValues] = useState<BuildConfigFormikValues>(() => {
     const values = convertBuildConfigToFormData(watchedBuildConfig);
-    values.yamlData = safeJSToYAML(watchedBuildConfig, '', { skipInvalid: true });
+    values.yamlData = safeJSToYAML(watchedBuildConfig, { skipInvalid: true });
     values.resourceVersion = watchedBuildConfig?.metadata?.resourceVersion;
     values.formReloadCount = 0;
     return values;

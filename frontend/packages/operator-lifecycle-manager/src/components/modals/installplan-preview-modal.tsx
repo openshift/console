@@ -7,11 +7,11 @@ import {
   ModalHeader,
   ModalVariant,
 } from '@patternfly/react-core';
-import { safeDump } from 'js-yaml';
 import { useTranslation } from 'react-i18next';
 import type { OverlayComponent } from '@console/dynamic-plugin-sdk/src/app/modal-support/OverlayProvider';
 import { ResourceLink, CopyToClipboard } from '@console/internal/components/utils';
 import type { ModalComponentProps } from '@console/shared/src/types/modal';
+import { safeJSToYAML } from '@console/shared/src/utils/yaml';
 import type { StepResource } from '../../types';
 import { referenceForStepResource } from '../index';
 
@@ -34,7 +34,7 @@ const InstallPlanPreview: FC<InstallPlanPreviewModalProps> = ({ cancel, stepReso
         labelId="installplan-preview-modal-title"
       />
       <ModalBody>
-        <CopyToClipboard value={safeDump(JSON.parse(stepResource.manifest))} />
+        <CopyToClipboard value={safeJSToYAML(JSON.parse(stepResource.manifest))} />
       </ModalBody>
       <ModalFooter>
         <Button variant="primary" onClick={() => cancel()}>

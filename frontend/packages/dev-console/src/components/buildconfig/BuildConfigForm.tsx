@@ -76,7 +76,7 @@ const BuildConfigForm: FC<
         false,
       );
     }
-    setFieldValue('yamlData', safeJSToYAML(watchedBuildConfig, '', { skipInvalid: true }), false);
+    setFieldValue('yamlData', safeJSToYAML(watchedBuildConfig, { skipInvalid: true }), false);
     setFieldValue('resourceVersion', watchedBuildConfig?.metadata?.resourceVersion, true);
     setFieldValue('formReloadCount', values.formReloadCount + 1);
   }, [setErrors, setFieldValue, setStatus, values, watchedBuildConfig]);

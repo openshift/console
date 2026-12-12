@@ -1,7 +1,6 @@
 import type { FC } from 'react';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { Formik } from 'formik';
-import { safeDump, safeLoad } from 'js-yaml';
 import type { JSONSchema7 } from 'json-schema';
 import * as _ from 'lodash';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +15,7 @@ import { prune } from '@console/shared/src/components/dynamic-form/utils';
 import { EditorType } from '@console/shared/src/components/synced-editor/editor-toggle';
 import { ALL_NAMESPACES_KEY } from '@console/shared/src/constants/common';
 import { coFetchJSON } from '@console/shared/src/utils/console-fetch';
+import { safeJSToYAML, safeYAMLToJS } from '@console/shared/src/utils/yaml';
 import { CHART_NAME_ANNOTATION, PROVIDER_NAME_ANNOTATION } from '../../../catalog/utils/const';
 import type {
   HelmChart,
@@ -99,7 +99,7 @@ const HelmInstallUpgradePage: FC = () => {
       if (ignore) return;
       const chart: HelmChart = res?.chart || res;
       const chartValues = getChartValuesYAML(chart);
-      const releaseValues = !_.isEmpty(res?.config) ? safeDump(res?.config) : '';
+      const releaseValues = !_.isEmpty(res?.config) ? safeJSToYAML(res?.config) : '';
       const valuesYAML = releaseValues || chartValues;
       const valuesJSON = (res?.config || chart?.values) ?? {};
       const valuesSchema = chart?.schema && JSON.parse(atob(chart?.schema));
@@ -177,7 +177,7 @@ const HelmInstallUpgradePage: FC = () => {
       }
     } else if (yamlData) {
       try {
-        valuesObj = safeLoad(yamlData) as any;
+        valuesObj = safeYAMLToJS(yamlData, { swallowExceptions: false });
       } catch (err) {
         actions.setStatus({
           submitError: t('Invalid YAML - {{errorText}}', { errorText: err.toString() }),

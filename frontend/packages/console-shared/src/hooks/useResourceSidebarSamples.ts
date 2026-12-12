@@ -1,4 +1,3 @@
-import * as YAML from 'js-yaml';
 import * as _ from 'lodash';
 import { useTranslation } from 'react-i18next';
 import { PodDisruptionBudgetModel } from '@console/app/src/models';
@@ -21,6 +20,7 @@ import type { GroupVersionKind, K8sKind, K8sResourceKind } from '@console/intern
 import { apiVersionForModel, referenceForModel } from '@console/internal/module/k8s';
 import { useExtensions } from '@console/plugin-sdk/src/api/useExtensions';
 import { defaultCatalogCategories } from '../utils/default-categories';
+import { safeJSToYAML } from '../utils/yaml';
 
 export type Sample = {
   highlightText?: string;
@@ -208,7 +208,7 @@ const useDefaultSamples = (): Record<GroupVersionKind, Sample[]> => {
         ),
         id: 'devcatalog-categories',
         snippet: true,
-        lazyYaml: () => YAML.dump(defaultCatalogCategories),
+        lazyYaml: () => safeJSToYAML(defaultCatalogCategories),
         targetResource: getTargetResource(ConsoleOperatorConfigModel),
       },
       {
@@ -218,7 +218,7 @@ const useDefaultSamples = (): Record<GroupVersionKind, Sample[]> => {
         ),
         id: 'projectaccess-roles',
         snippet: true,
-        lazyYaml: () => YAML.dump(defaultProjectAccessRoles),
+        lazyYaml: () => safeJSToYAML(defaultProjectAccessRoles),
         targetResource: getTargetResource(ConsoleOperatorConfigModel),
       },
       {
@@ -256,7 +256,7 @@ const useDefaultSamples = (): Record<GroupVersionKind, Sample[]> => {
             state: 'Enabled',
             enabled: catalogItemTypes.map((extension) => extension.properties.type),
           };
-          return YAML.dump(enabledTypes);
+          return safeJSToYAML(enabledTypes);
         },
         targetResource: getTargetResource(ConsoleOperatorConfigModel),
       },
@@ -277,7 +277,7 @@ const useDefaultSamples = (): Record<GroupVersionKind, Sample[]> => {
               },
             };
           });
-          return YAML.dump(yaml);
+          return safeJSToYAML(yaml);
         },
         targetResource: getTargetResource(ConsoleOperatorConfigModel),
       },
@@ -288,7 +288,7 @@ const useDefaultSamples = (): Record<GroupVersionKind, Sample[]> => {
         ),
         id: 'dev-pinned-resources',
         snippet: true,
-        lazyYaml: () => YAML.dump(samplePinnedResources),
+        lazyYaml: () => safeJSToYAML(samplePinnedResources),
         targetResource: getTargetResource(ConsoleOperatorConfigModel),
       },
     ],

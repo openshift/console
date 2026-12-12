@@ -1,6 +1,6 @@
 import { Base64 } from 'js-base64';
-import { safeLoad, safeDump } from 'js-yaml';
 import * as _ from 'lodash';
+import { safeJSToYAML, safeYAMLToJS } from '@console/shared/src/utils/yaml';
 import { SecretModel } from '../../../models';
 import type { K8sResourceKind } from '../../../module/k8s';
 import { k8sPatch } from '../../../module/k8s';
@@ -43,7 +43,9 @@ export const getAlertmanagerConfig = (
 ): { config: AlertmanagerConfig; errorMessage?: string } => {
   const parsedAlertmanagerYAML = getAlertmanagerYAML(secret);
   try {
-    const config = safeLoad(parsedAlertmanagerYAML.yaml) as AlertmanagerConfig;
+    const config = safeYAMLToJS<AlertmanagerConfig>(parsedAlertmanagerYAML.yaml, {
+      swallowExceptions: false,
+    });
     return { config, errorMessage: parsedAlertmanagerYAML.errorMessage };
   } catch (e) {
     return { config: null, errorMessage: `Error loading alertmanager.yaml: ${e}` };
@@ -54,7 +56,7 @@ export const patchAlertmanagerConfig = (
   secret: K8sResourceKind,
   yaml: object | string,
 ): Promise<any> => {
-  const yamlString = _.isObject(yaml) ? safeDump(yaml) : String(yaml);
+  const yamlString = _.isObject(yaml) ? safeJSToYAML(yaml) : String(yaml);
   const yamlEncodedString = Base64.encode(yamlString);
   const patch = [{ op: 'replace', path: '/data/alertmanager.yaml', value: yamlEncodedString }];
   return k8sPatch(SecretModel, secret, patch);

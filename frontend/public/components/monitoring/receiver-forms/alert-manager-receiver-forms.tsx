@@ -16,7 +16,6 @@ import {
   TextInput,
 } from '@patternfly/react-core';
 import { RhUiErrorFillIcon } from '@patternfly/react-icons';
-import { safeLoad } from 'js-yaml';
 import * as _ from 'lodash';
 import { useTranslation } from 'react-i18next';
 import { useParams, useNavigate } from 'react-router';
@@ -25,6 +24,7 @@ import { PageHeading } from '@console/shared/src/components/heading/PageHeading'
 import PaneBody from '@console/shared/src/components/layout/PaneBody';
 import type { APIError } from '@console/shared/src/types/resource';
 import { coFetchJSON } from '@console/shared/src/utils/console-fetch';
+import { safeYAMLToJS } from '@console/shared/src/utils/yaml';
 import type { K8sResourceKind } from '../../../module/k8s';
 import { ButtonBar } from '../../utils/button-bar';
 import { useK8sWatchResource } from '../../utils/k8s-watch-hook';
@@ -539,7 +539,9 @@ const ReceiverWrapper = memo<ReceiverFormsWrapperProps>(({ obj, ...props }) => {
           setLoadError({ message: 'alertmanager.v2.status.config.original not found.' });
         } else {
           try {
-            const { global } = safeLoad(originalAlertmanagerConfigJSON) as Record<string, any>;
+            const { global } = safeYAMLToJS<Record<string, any>>(originalAlertmanagerConfigJSON, {
+              swallowExceptions: false,
+            });
             setAlertmanagerGlobals(global);
             setLoaded(true);
           } catch (error) {

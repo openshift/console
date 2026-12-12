@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect } from '../../../fixtures';
-import jsYaml from 'js-yaml';
+import * as jsYaml from 'js-yaml';
 import KubernetesClient from '../../../clients/kubernetes-client';
 import { getEditorContent, setEditorContent } from '../../../pages/base-page';
 

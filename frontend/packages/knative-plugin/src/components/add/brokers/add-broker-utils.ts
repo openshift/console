@@ -51,13 +51,9 @@ export const addBrokerInitialValues = (
       selectedKey: selectedApplication || '',
     },
   };
-  const initialYamlData: string = safeJSToYAML(
-    convertFormToBrokerYaml(initialFormData),
-    'yamlData',
-    {
-      skipInvalid: true,
-    },
-  );
+  const initialYamlData: string = safeJSToYAML(convertFormToBrokerYaml(initialFormData), {
+    skipInvalid: true,
+  });
   return {
     showCanUseYAMLMessage: true,
     editorType: EditorType.Form,

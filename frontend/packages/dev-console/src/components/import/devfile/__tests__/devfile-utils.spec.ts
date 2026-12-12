@@ -90,8 +90,8 @@ metadata:
   name: java-quarkus
   version: 1.1.0
   provider: Red Hat
-  supportUrl: 'https://github.com/devfile-samples/devfile-support#support-information'
-  website: 'https://quarkus.io'
+  supportUrl: https://github.com/devfile-samples/devfile-support#support-information
+  website: https://quarkus.io
   displayName: Quarkus Java
   description: Upstream Quarkus with Java+GraalVM
   tags:
@@ -103,11 +103,11 @@ metadata:
     alpha.dockerimage-port: 8081
 parent:
   id: java-quarkus
-  registryUrl: 'https://registry.devfile.io'
+  registryUrl: https://registry.devfile.io
 components:
   - name: outerloop-build
     image:
-      imageName: 'java-quarkus-image:latest'
+      imageName: java-quarkus-image:latest
       dockerfile:
         uri: src/main/docker/Dockerfile.jvm.staged
         buildContext: .
@@ -169,8 +169,8 @@ metadata:
   name: java-quarkus
   version: 1.1.0
   provider: Red Hat
-  supportUrl: 'https://github.com/devfile-samples/devfile-support#support-information'
-  website: 'https://quarkus.io'
+  supportUrl: https://github.com/devfile-samples/devfile-support#support-information
+  website: https://quarkus.io
   displayName: Quarkus Java
   description: Upstream Quarkus with Java+GraalVM
   tags:
@@ -182,7 +182,7 @@ metadata:
     alpha.dockerimage-port: 8081
 parent:
   id: java-quarkus
-  registryUrl: 'https://registry.devfile.io'
+  registryUrl: https://registry.devfile.io
 commands:
   - id: build-image
     apply:
