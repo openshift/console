@@ -49,9 +49,11 @@ export class NamespaceBarPage extends BasePage {
 
   /** The dropdown hides system namespaces behind a toggle; turn it on. */
   async showDefaultNamespaces(): Promise<void> {
-    if (!(await this.showDefaultsSwitch.isChecked())) {
-      await this.showDefaultsSwitch.check();
-    }
+    // A click on the switch does not always change its state.
+    await expect(async () => {
+      await this.showDefaultsSwitch.check({ timeout: 5_000 });
+      await expect(this.showDefaultsSwitch).toBeChecked({ timeout: 5_000 });
+    }).toPass({ timeout: 30_000 });
   }
 
   async filterDropdown(text: string): Promise<void> {
