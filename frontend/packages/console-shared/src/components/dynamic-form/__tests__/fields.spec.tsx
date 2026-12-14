@@ -107,6 +107,8 @@ const makeProps = (schema: JSONSchema7, formData: any = {}, onChange = jest.fn()
   schema,
   formData,
   onChange,
+  onBlur: jest.fn(),
+  onFocus: jest.fn(),
   fieldPathId: { $id: 'root_spec_provider', path: FIELD_PATH },
   uiSchema: {},
   name: 'provider',
