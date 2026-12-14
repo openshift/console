@@ -261,7 +261,7 @@ export const getHelmActionConfig = (
     case HelmActionType.Rollback:
       return {
         type: HelmActionType.Rollback,
-        title: t('helm-plugin~Rollback Helm release'),
+        title: t('helm-plugin~Roll back Helm release'),
         subTitle: ``,
         helmReleaseApi: `/api/helm/release/history?ns=${namespace}&name=${releaseName}`,
         fetch: coFetchJSON.patch,
@@ -317,7 +317,7 @@ export const getChartReadme = (chart: HelmChart): string => {
 export const helmActionString = (t: TFunction) => ({
   Create: t('helm-plugin~Create'),
   Upgrade: t('helm-plugin~Upgrade'),
-  Rollback: t('helm-plugin~Rollback'),
+  Rollback: t('helm-plugin~Roll back'),
 });
 
 export const fetchHelmReleaseHistory = (
