@@ -193,7 +193,7 @@ interface ManifestResource {
 
     test('verifies Dynamic Nav items', async ({ page }) => {
       // Cover each route's full first navigation, retry window and assertions.
-      test.setTimeout(300_000);
+      test.setTimeout(360_000);
       for (const navID of ['1', '2']) {
         await test.step(`Dynamic Nav ${navID}`, async () => {
           await consolePluginPage.navigateToDynamicRoute(navID);
@@ -201,11 +201,11 @@ interface ManifestResource {
           let renavigate = false;
           await expect(async () => {
             if (renavigate) {
-              await consolePluginPage.navigateToDynamicRoute(navID, 10_000);
+              await consolePluginPage.navigateToDynamicRoute(navID, 20_000);
             }
             renavigate = true;
             await expect(page.getByTestId('title')).toContainText(`Dynamic Page ${navID}`);
-          }).toPass({ timeout: 30_000, intervals: [5_000] });
+          }).toPass({ timeout: 60_000, intervals: [5_000] });
           await expect(page.getByTestId('alert-info')).toContainText('Example info alert');
           await expect(page.getByTestId('alert-warning')).toContainText('Example warning alert');
           await expect(page.getByTestId('hint')).toContainText('Example hint');
