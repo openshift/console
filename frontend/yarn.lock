@@ -12148,7 +12148,7 @@ __metadata:
     react-i18next: "npm:~16.5.8"
     react-redux: "npm:~9.2.0"
     react-refresh: "npm:^0.19.0"
-    "react-router": "npm:~7.18.1",
+    react-router: "npm:~7.18.1"
     react-svg: "npm:^16.2.0"
     react-tagsinput: "npm:^3.20.3"
     react-virtualized: "npm:^9.22.6"
