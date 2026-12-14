@@ -345,7 +345,8 @@
     "nanoid@^3.3.6": "^3.3.12",
     "form-data@^2.3.3": "^2.5.6",
     "form-data@~2.3.2": "^2.5.6",
-    "form-data@~4.0.0": "^4.0.6"
+    "form-data@~4.0.0": "^4.0.6",
+    "@remix-run/router@npm:1.6.2": "patch:@remix-run/router@npm%3A1.6.2#~/.yarn/patches/@remix-run-router-npm-1.6.2-8dfac997df.patch"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,json,gql,graphql}": "eslint --color --fix"
