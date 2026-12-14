@@ -53,7 +53,7 @@ __metadata:
     oxfmt: "npm:^0.75.0"
     react: "npm:18.3.1"
     react-i18next: "npm:~16.5.8"
-    react-router: "npm:~7.18.1"
+    react-router: "npm:~7.18.7"
     ts-loader: "npm:^9.6.2"
     ts-node: "npm:10.9.2"
     typescript: "npm:5.9.3"
@@ -486,7 +486,7 @@ __metadata:
     react-dom: ^18.3.1
     react-i18next: ~16.5.8
     react-redux: ~9.2.0
-    react-router: ~7.18.1
+    react-router: ~7.18.7
     redux: ~5.0.1
     redux-thunk: ~3.1.0
   peerDependenciesMeta:
@@ -3425,19 +3425,22 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-router@npm:~7.18.1":
-  version: 7.18.1
-  resolution: "react-router@npm:7.18.1"
+"react-router@npm:~7.18.7":
+  version: 7.18.7
+  resolution: "react-router@npm:7.18.7"
   dependencies:
     cookie: "npm:^1.0.1"
     set-cookie-parser: "npm:^2.6.0"
   peerDependencies:
+    "@types/react": ">=18"
     react: ">=18"
     react-dom: ">=18"
   peerDependenciesMeta:
+    "@types/react":
+      optional: true
     react-dom:
       optional: true
-  checksum: 10c0/1a559de58d656bad5565f2232e4f4fab7e9f5282dfaf95bc24f195a06e7e85b281077fe5c21ed3ff527e3d90d930447e0d0bb0f0713950d2a56ad0f0377a7d09
+  checksum: 10c0/6c7010ae75e15d55c663921f7e7083ec2bbb4859d70158f11e24f28f97132317abf9aaa4a2545b34da35623ee26a67f0367016c1d10a9c261f5c7ae518e352d0
   languageName: node
   linkType: hard
 
