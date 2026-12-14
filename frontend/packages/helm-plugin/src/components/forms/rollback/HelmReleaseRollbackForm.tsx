@@ -34,7 +34,7 @@ const HelmReleaseRollbackForm: FC<Props> = ({
 
   const formHelpText = (
     <Trans t={t} ns="helm-plugin">
-      {'Select the version to rollback '}
+      {'Select the version to roll back '}
       <strong
         style={{
           color: 'var(--pf-t--global--text--color--regular)',
