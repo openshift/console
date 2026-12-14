@@ -74,7 +74,7 @@ describe('EventSinkPage', () => {
       state: null,
       hash: '',
       key: 'default',
-      unstable_mask: undefined,
+      mask: undefined,
     });
   });
 
@@ -134,7 +134,7 @@ describe('EventSinkPage', () => {
       state: null,
       hash: '',
       key: 'default',
-      unstable_mask: undefined,
+      mask: undefined,
     });
     const { container } = render(<EventSinkPage />);
     expect(container.querySelector('EventSink')).toBeInTheDocument();

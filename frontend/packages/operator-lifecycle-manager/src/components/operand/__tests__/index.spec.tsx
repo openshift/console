@@ -352,7 +352,7 @@ describe('OperandDetailsPage', () => {
       state: null,
       hash: '',
       key: 'default',
-      unstable_mask: undefined,
+      mask: undefined,
     });
   });
 
@@ -391,7 +391,7 @@ describe('ProvidedAPIsPage', () => {
       state: null,
       hash: '',
       key: 'default',
-      unstable_mask: undefined,
+      mask: undefined,
     });
   });
 
@@ -426,7 +426,7 @@ describe('ProvidedAPIPage', () => {
       state: null,
       hash: '',
       key: 'default',
-      unstable_mask: undefined,
+      mask: undefined,
     });
   });
 

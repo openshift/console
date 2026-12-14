@@ -192,7 +192,7 @@ describe('CreateSubscriptionYAML', () => {
       state: null,
       hash: '',
       key: 'default',
-      unstable_mask: undefined,
+      mask: undefined,
     });
     mockUseK8sWatchResources.mockClear();
   });
