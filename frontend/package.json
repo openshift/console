@@ -87,7 +87,7 @@
     "immutable": "^3.8.4",
     "istextorbinary": "^9.5.0",
     "js-base64": "^3.9.2",
-    "js-yaml": "^3.15.0",
+    "js-yaml": "^3.15.2",
     "json-schema": "^0.4.0",
     "jsonpath-plus": "^11.0.1",
     "linkify-react": "^4.3.3",
