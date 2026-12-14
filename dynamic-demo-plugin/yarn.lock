@@ -53,7 +53,7 @@ __metadata:
     oxfmt: "npm:^0.75.0"
     react: "npm:18.3.1"
     react-i18next: "npm:~16.5.8"
-    react-router: "npm:~7.18.7"
+    react-router: "npm:~7.18.1"
     ts-loader: "npm:^9.6.2"
     ts-node: "npm:10.9.2"
     typescript: "npm:5.9.3"
@@ -3425,7 +3425,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-router@npm:~7.18.7":
+"react-router@npm:~7.18.1":
   version: 7.18.7
   resolution: "react-router@npm:7.18.7"
   dependencies:
