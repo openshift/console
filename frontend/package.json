@@ -367,7 +367,8 @@
     "protobufjs": "7.5.8",
     "@types/node": "16.18.54",
     "htmlparser2": "9.1.0",
-    "linkify-it": "^5.0.2"
+    "linkify-it": "^5.0.2",
+    "@remix-run/router@npm:1.6.2": "patch:@remix-run/router@npm%3A1.6.2#~/.yarn/patches/@remix-run-router-npm-1.6.2-8dfac997df.patch"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,json,gql,graphql}": "eslint --color --fix"
