@@ -181,6 +181,10 @@
     "undici": "^5.28.4",
     "webpack": "^5.100.0"
   },
+  "resolutions": {
+    "css-select": "7.0.0",
+    "domutils": "4.1.2"
+  },
   "engines": {
     "node": ">=24.22.1"
   },
