@@ -10,7 +10,6 @@ import (
 
 	"github.com/openshift/api/helm/v1beta1"
 	"helm.sh/helm/v3/pkg/action"
-	"helm.sh/helm/v3/pkg/chart/loader"
 	"helm.sh/helm/v3/pkg/releaseutil"
 	"k8s.io/client-go/dynamic"
 	corev1client "k8s.io/client-go/kubernetes/typed/core/v1"
@@ -66,12 +65,12 @@ func RenderManifests(name string, url string, vals map[string]interface{}, conf 
 	} else {
 		chartLocation = chartInfo.Name
 	}
-	cp, err := client.ChartPathOptions.LocateChart(chartLocation, settings)
+	cp, err := locateChart(&client.ChartPathOptions, client.GetRegistryClient(), chartLocation)
 	if err != nil {
 		return emptyResponse, err
 	}
 
-	ch, err := loader.Load(cp)
+	ch, err := loadLocatedChart(cp)
 	if err != nil {
 		return emptyResponse, err
 	}
