@@ -91,8 +91,8 @@ const dynamicModuleMaps = resolveDynamicModuleMaps(dynamicModulePackageSpecs, [
 const getWebpackSharedModules = () => {
   const consoleProvidedSharedModules = sharedPluginModules.reduce<WebpackSharedObject>(
     (acc, moduleName) => {
-      const { singleton } = getSharedModuleMetadata(moduleName);
-      const moduleConfig: WebpackSharedConfig = { singleton, eager: true };
+      const { singleton, requiredVersion } = getSharedModuleMetadata(moduleName);
+      const moduleConfig: WebpackSharedConfig = { singleton, eager: true, requiredVersion };
 
       moduleConfig.import = getSharedModuleImport(moduleName);
 

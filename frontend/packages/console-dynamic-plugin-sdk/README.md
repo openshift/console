@@ -186,6 +186,12 @@ The following shared modules are provided by Console, without plugins providing 
 - `redux`
 - `redux-thunk`
 
+The following shared modules are provided by Console, with plugins providing their own fallback
+version to remain compatible with Console versions that do not provide them:
+
+- `react-dom`
+- `react/jsx-runtime`
+
 Shared modules which are provided by Console are listed as optional `peerDependencies` in the manifest
 of `@openshift-console/dynamic-plugin-sdk` package.
 
