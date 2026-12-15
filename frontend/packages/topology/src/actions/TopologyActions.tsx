@@ -1,5 +1,4 @@
 import type { FC } from 'react';
-import { useMemo } from 'react';
 import type { GraphElement } from '@patternfly/react-topology';
 import { observer } from '@patternfly/react-topology';
 import { referenceFor } from '@console/internal/module/k8s';
@@ -14,15 +13,15 @@ type TopologyActionsProps = {
 
 const TopologyActions: FC<TopologyActionsProps> = ({ element }) => {
   const resource = getResource(element);
-  const context = useMemo(() => {
-    const { csvName } = element.getData()?.data ?? {};
-    return {
-      'topology-actions': element,
-      'topology-context-actions': { element },
-      ...(resource ? { [referenceFor(resource)]: resource } : {}),
-      ...(csvName ? { 'operand-actions': { csvName, resource } } : {}),
-    };
-  }, [element, resource]);
+  // Recomputed every render: ActionServiceProvider re-runs provider hooks
+  // only when the context prop identity changes
+  const { csvName } = element.getData()?.data ?? {};
+  const context = {
+    'topology-actions': element,
+    'topology-context-actions': { element },
+    ...(resource ? { [referenceFor(resource)]: resource } : {}),
+    ...(csvName ? { 'operand-actions': { csvName, resource } } : {}),
+  };
   return (
     <ActionServiceProvider key={element.getId()} context={context}>
       {({ actions, options, loaded }) =>
