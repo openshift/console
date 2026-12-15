@@ -68,8 +68,8 @@ const sharedPluginModulesTest = getVendorModuleRegExp(
 // https://webpack.js.org/plugins/module-federation-plugin/#sharing-hints
 const consoleProvidedSharedModules = sharedPluginModules.reduce<WebpackSharedObject>(
   (acc, moduleName) => {
-    const { singleton } = getSharedModuleMetadata(moduleName);
-    const moduleConfig: WebpackSharedConfig = { singleton, eager: true };
+    const { singleton, requiredVersion } = getSharedModuleMetadata(moduleName);
+    const moduleConfig: WebpackSharedConfig = { singleton, eager: true, requiredVersion };
 
     moduleConfig.import = getSharedModuleImport(moduleName);
 

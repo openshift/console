@@ -7,6 +7,14 @@ type SharedModuleMetadata = Partial<{
   singleton: boolean;
 
   /**
+   * If `undefined`, determine the required version from package dependencies.
+   * If `false`, disable required version checks for this module.
+   *
+   * @default undefined
+   */
+  requiredVersion: false | undefined;
+
+  /**
    * If `true`, plugins may provide their own fallback version of the module.
    *
    * The fallback module will be loaded when a matching module is not found within
@@ -26,6 +34,8 @@ export const sharedPluginModules = [
   '@openshift-console/dynamic-plugin-sdk-internal',
   '@patternfly/react-topology',
   'react',
+  'react-dom',
+  'react/jsx-runtime',
   'react-i18next',
   'react-redux',
   'react-router',
@@ -45,6 +55,9 @@ const sharedPluginModulesMetadata: Record<SharedModuleNames, SharedModuleMetadat
   '@openshift-console/dynamic-plugin-sdk-internal': {},
   '@patternfly/react-topology': {},
   react: {},
+  // Fallback keeps plugins compatible with Console versions that do not share these modules.
+  'react-dom': { allowFallback: true, requiredVersion: false },
+  'react/jsx-runtime': { allowFallback: true, requiredVersion: false },
   'react-i18next': {},
   'react-redux': {},
   'react-router': { singleton: false }, // fixes runtime error when both v5-compat and v5 are present
@@ -60,6 +73,10 @@ const sharedPluginModulesMetadata: Record<SharedModuleNames, SharedModuleMetadat
 export const getSharedModuleMetadata = (
   moduleName: SharedModuleNames,
 ): Required<SharedModuleMetadata> => {
-  const { singleton = true, allowFallback = false } = sharedPluginModulesMetadata[moduleName];
-  return { singleton, allowFallback };
+  const {
+    singleton = true,
+    allowFallback = false,
+    requiredVersion = undefined,
+  } = sharedPluginModulesMetadata[moduleName];
+  return { singleton, allowFallback, requiredVersion };
 };
