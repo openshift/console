@@ -80,7 +80,7 @@
   "An <1>ImageStream</1> to track built Images.": "An <1>ImageStream</1> to track built Images.",
   "An image that can carry out the deployment.": "An image that can carry out the deployment.",
   "An optional <1>Route</1> to expose your workload outside the Cluster.": "An optional <1>Route</1> to expose your workload outside the Cluster.",
-  "Another option to customize and standardize your development process. As an admin, you can disable the complete Software Catalog, or individual sub-catalogs (available as Types in the Software Catalog). Also here the \"Search\" and \"Topology\" will still show such resources.": "Another option to customize and standardize your development process. As an admin, you can disable the complete Software Catalog, or individual sub-catalogs (available as Types in the Software Catalog). Also here the \"Search\" and \"Topology\" will still show such resources.",
+  "Another option to customize and standardize your development process. As an admin, you can disable the complete software catalog, or individual subcatalogs (available as Types in the software catalog). Also here the \"Search\" and \"Topology\" will still show such resources.": "Another option to customize and standardize your development process. As an admin, you can disable the complete software catalog, or individual subcatalogs (available as Types in the software catalog). Also here the \"Search\" and \"Topology\" will still show such resources.",
   "Application portability": "Application portability",
   "argument": "argument",
   "Argument": "Argument",

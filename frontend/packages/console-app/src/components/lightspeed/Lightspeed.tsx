@@ -130,7 +130,7 @@ const Lightspeed: FC = () => {
           {canInstallLightspeed ? (
             <StackItem className="pf-v6-u-text-align-center">
               <Button variant="primary" size="lg" onClick={onInstallClick}>
-                {t('Get started in software catalog')}
+                {t('Get started in the software catalog')}
               </Button>
             </StackItem>
           ) : (
