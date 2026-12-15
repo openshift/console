@@ -67,10 +67,11 @@ func findChartVersion(chartValue string) string {
 
 func getChartInfoFromIndexEntry(
 	indexEntry, namespace, chartURL string) (*ChartInfo, error) {
-	indexArr := strings.Split(indexEntry, "--")
-	if len(indexArr) < 2 || indexArr[0] == "" || indexArr[1] == "" {
+	i := strings.LastIndex(indexEntry, "--")
+	if i < 0 || i > len(indexEntry)-2 || indexEntry[0:i] == "" || indexEntry[i+2:] == "" {
 		return nil, fmt.Errorf("invalid index entry %q: expected chartName--repositoryName", indexEntry)
 	}
+
 	var version string
 	if strings.HasPrefix(chartURL, "oci://") {
 		version = chartVersionFromURL(chartURL)
@@ -79,9 +80,9 @@ func getChartInfoFromIndexEntry(
 		version = findChartVersion(pathsOfUrl[len(pathsOfUrl)-1])
 	}
 	return &ChartInfo{
-		RepositoryName:      indexArr[1],
+		RepositoryName:      indexEntry[i+2:],
 		RepositoryNamespace: namespace,
-		Name:                indexArr[0],
+		Name:                indexEntry[0:i],
 		Version:             version,
 	}, nil
 }

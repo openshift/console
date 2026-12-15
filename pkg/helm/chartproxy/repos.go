@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -12,11 +13,16 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
+	"oras.land/oras-go/v2/registry/remote"
+	"oras.land/oras-go/v2/registry/remote/auth"
 	"sigs.k8s.io/yaml"
 
+	"github.com/Masterminds/semver/v3"
+	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 	chart "helm.sh/helm/v4/pkg/chart/v2"
 	"helm.sh/helm/v4/pkg/registry"
 	repo "helm.sh/helm/v4/pkg/repo/v1"
@@ -33,6 +39,22 @@ import (
 	"github.com/openshift/console/pkg/helm/utils"
 )
 
+const (
+	configNamespace    = "openshift-config"
+	warning            = "console-warning"
+	ErrorMessage       = "The following repositories seem to be invalid or unreachable: "
+	maxIndexFileSize   = 10 << 20         // 10 MB
+	maxOCIBlobSize     = 1 << 20          // 1 MB
+	maxOCIPullTotal    = 2 << 20          // 2 MB
+	ociTagListTimeout  = 30 * time.Second // whole list, all pages
+	ociTagListPageSize = 100              // `n` on each tags/list request
+	ociTagListMaxPages = 20               // hard stop; ORAS returns ErrTooManyPages
+	svVersionCore      = `\d+\.\d+\.\d+`
+	svId               = `[a-zA-Z0-9-]+`
+	svPrereleaseOpt    = `(?:-` + svId + `(?:\.` + svId + `)*)?`
+	svBuildOpt         = `(?:\+` + svId + `(?:\.` + svId + `)*)?`
+)
+
 var (
 	helmChartRepositoryClusterGVK = schema.GroupVersionResource{
 		Group:    "helm.openshift.io",
@@ -45,16 +67,10 @@ var (
 		Resource: "projecthelmchartrepositories",
 	}
 	// Same shape as pkg/helm/actions/install_chart.go (svVersionCore + optional
-	// prerelease/build). Allows tags like "1.0.0-rc.1"; supply-chain tags such as
+	// prerelease/build). Allows tags like "1.0.0-rc.1", "1.2.3-beta-2"; supply-chain tags such as
 	// "25.2.14-metadata" also match semver, so isInstallableOCIChartTag excludes those.
-	ociChartVersionTagRe = regexp.MustCompile(`^\d+\.\d+\.\d+(?:-[a-zA-Z0-9]+(?:\.[a-zA-Z0-9]+)*)?(?:\+[a-zA-Z0-9]+(?:\.[a-zA-Z0-9]+)*)?$`)
-)
 
-const (
-	configNamespace  = "openshift-config"
-	warning          = "console-warning"
-	ErrorMessage     = "The following repositories seem to be invalid or unreachable: "
-	maxIndexFileSize = 10 << 20 // 10 MB
+	ociChartVersionTagRe = regexp.MustCompile(`^` + svVersionCore + svPrereleaseOpt + svBuildOpt + `$`)
 )
 
 var errInvalidIndexURL = errors.New("invalid index URL")
@@ -113,6 +129,40 @@ func ociHTTPClient(tlsConfig *tls.Config) (*http.Client, error) {
 	return newHTTPClient(tlsConfig, false)
 }
 
+func listOCISemVerTags(ctx context.Context, ociRef string, httpClient *http.Client) ([]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, ociTagListTimeout)
+	defer cancel()
+	repository, err := remote.NewRepository(ociRef)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create ORAS repository %s: %v", ociRef, err)
+	}
+	repository.Client = &auth.Client{Client: httpClient}
+	repository.PlainHTTP = false
+	repository.TagListPageSize = ociTagListPageSize
+	repository.TagListMaxPages = ociTagListMaxPages
+
+	var semVerTags []*semver.Version
+
+	err = repository.Tags(ctx, "", func(tags []string) error {
+		for _, tag := range tags {
+			tagVersion, err := semver.StrictNewVersion(strings.ReplaceAll(tag, "_", "+"))
+			if err == nil {
+				semVerTags = append(semVerTags, tagVersion)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list tags for OCI reference %s: %v", ociRef, err)
+	}
+	sort.Sort(sort.Reverse(semver.Collection(semVerTags)))
+	out := make([]string, len(semVerTags))
+	for i, tv := range semVerTags {
+		out[i] = tv.String()
+	}
+	return out, nil
+}
+
 func newHTTPClient(tlsConfig *tls.Config, requireIndexRedirect bool) (*http.Client, error) {
 	dialer := &net.Dialer{Timeout: 5 * time.Second}
 	tr := &http.Transport{
@@ -164,6 +214,9 @@ func (hr helmRepo) OverwrittenRepoName() string {
 	return ""
 }
 func isInstallableOCIChartTag(tag string) bool {
+	if tag == "" || tag[0] < '0' || tag[0] > '9' {
+		return false
+	}
 	if !ociChartVersionTagRe.MatchString(tag) {
 		return false
 	}
@@ -205,7 +258,7 @@ func getIndexFile(hr helmRepo) (*repo.IndexFile, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to create registry client: %v", err)
 	}
-	tags, err := regClient.Tags(ociRef)
+	tags, err := listOCISemVerTags(context.Background(), ociRef, httpClient)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list tags: %v", err)
 	}
@@ -219,22 +272,59 @@ func getIndexFile(hr helmRepo) (*repo.IndexFile, error) {
 		return nil, fmt.Errorf("no versions found for registry artifact %s", ociRef)
 	}
 	latest := chartTags[0]
-	// Default Pull includes the chart layer; PullOptWithChart(false) alone errors with
-	// "must specify at least one layer to pull (chart/prov)". Chart.Meta still comes
-	// from the config blob. We only do this once for the latest tag.
-	pullResult, err := regClient.Pull(ociRef + ":" + latest)
+	genericClient := registry.NewGenericClient(regClient)
+	var total int64 = 0 // Track total size of blobs pulled.
+	pullResult, err := genericClient.PullGeneric(ociRef+":"+latest, registry.GenericPullOptions{
+		// Same allowlist shape as Helm Pull (index/manifest/config); chart layer omitted - not needed for indexing.
+		AllowedMediaTypes: []string{
+			ocispec.MediaTypeImageIndex,
+			ocispec.MediaTypeImageManifest,
+			registry.ConfigMediaType,
+		},
+		PreCopy: func(_ context.Context, desc ocispec.Descriptor) error {
+			if desc.Size < 0 || desc.Size > maxOCIBlobSize {
+				return fmt.Errorf("blob size %d is out of range", desc.Size)
+			}
+			if total+desc.Size > maxOCIPullTotal {
+				return fmt.Errorf("total size of blobs pulled %d is greater than maxOCIPullTotal %d", total+desc.Size, maxOCIPullTotal)
+			}
+			total += desc.Size
+			return nil
+		},
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to pull registry artifact %s: %v", ociRef, err)
 	}
+
+	var configDescriptor *ocispec.Descriptor
+	for i := range pullResult.Descriptors {
+		if pullResult.Descriptors[i].MediaType == registry.ConfigMediaType {
+			configDescriptor = &pullResult.Descriptors[i]
+			break
+		}
+	}
+	if configDescriptor == nil {
+		return nil, fmt.Errorf("OCI artifact %s has no helm config", ociRef)
+	}
+	configData, err := genericClient.GetDescriptorData(pullResult.MemoryStore, *configDescriptor)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get config data for OCI artifact %s: %v", ociRef, err)
+	}
+
+	var meta chart.Metadata
+	if err := json.Unmarshal(configData, &meta); err != nil {
+		return nil, fmt.Errorf("failed to parse helm config for OCI artifact %s: %v", ociRef, err)
+	}
+
 	chartName := path.Base(hr.URL.Path)
 	versions := make(repo.ChartVersions, 0, len(chartTags))
 	for _, tag := range chartTags {
 		chartURL := fmt.Sprintf("oci://%s:%s", ociRef, tag)
 		if tag == latest {
 			versions = append(versions, &repo.ChartVersion{
-				Metadata: pullResult.Chart.Meta,
+				Metadata: &meta,
 				URLs:     []string{chartURL},
-				Digest:   pullResult.Manifest.Digest,
+				Digest:   pullResult.Manifest.Digest.String(),
 			})
 			continue
 		}

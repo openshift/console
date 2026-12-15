@@ -70,6 +70,15 @@ const HelmInstallUpgradePage: FC = () => {
   const helmAction: HelmActionType = initialChartURL
     ? HelmActionType.Create
     : HelmActionType.Upgrade;
+  const handleVersionChange = useCallback((chart: HelmChart) => {
+    setChartName(chart?.metadata.name ?? '');
+    setChartVersion(chart?.metadata.version ?? '');
+    setAppVersion(chart?.metadata.appVersion ?? '');
+    setChartReadme(getChartReadme(chart));
+    setChartHasValues(!!getChartValuesYAML(chart));
+    setChartData(chart);
+    setChartError(null);
+  }, []);
 
   const config = useMemo<HelmActionConfigType>(
     () =>
@@ -109,8 +118,8 @@ const HelmInstallUpgradePage: FC = () => {
       setInitialYamlData(valuesYAML);
       setInitialFormData(valuesJSON);
       setInitialFormSchema(valuesSchema);
-      setChartName(chart?.metadata.name);
-      setChartVersion(chart?.metadata.version);
+      setChartName(chart?.metadata.name ?? '');
+      setChartVersion(chart?.metadata.version ?? '');
       setAppVersion(chart?.metadata.appVersion);
       setChartReadme(getChartReadme(chart));
       setChartHasValues(!!valuesYAML);
@@ -267,7 +276,7 @@ const HelmInstallUpgradePage: FC = () => {
             chartHasValues={chartHasValues}
             chartMetaDescription={chartMetaDescription}
             helmActionConfig={config}
-            onVersionChange={setChartData}
+            onVersionChange={handleVersionChange}
             chartError={chartError}
             namespace={namespace}
             chartIndexEntry={indexEntry}

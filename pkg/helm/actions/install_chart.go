@@ -110,7 +110,8 @@ func chartVersionFromURL(raw string) string {
 
 		// OCI ref tag is the segment after the last ':' in the path (host may be host/link:tag for version)
 		if i := strings.LastIndex(u.Path, ":"); i >= 0 {
-			return u.Path[i+1:]
+			tag := u.Path[i+1:]
+			return strings.ReplaceAll(tag, "+", "_") // Helm replaces '+' with "_" in OCI tags. Keeping it consistent.
 		}
 	case "http", "https":
 		// Extract the chart version from the filename.
@@ -393,7 +394,9 @@ func InstallChartFromURL(ns, name, url string, vals map[string]interface{}, conf
 	}
 	// Remove version from OCI URLs as LocateChart will use chartPathOptions.Version to resolve tag.
 	if strings.HasPrefix(url, "oci://") {
+		rawTag := strings.ReplaceAll(version, "_", "+") // Helm replaces '+' with "_" so the trimsuffix will not work if its replaced.
 		url = strings.TrimSuffix(url, ":"+version)
+		url = strings.TrimSuffix(url, ":"+rawTag) // Harmless if already stripped
 	}
 	cmd.ChartPathOptions.Version = version
 

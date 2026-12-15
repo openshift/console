@@ -1227,3 +1227,25 @@ func setupTestWithTls() error {
 	}
 	return nil
 }
+
+func TestIsInstallableOCIChartTag(t *testing.T) {
+	tests := []struct {
+		tag  string
+		want bool
+	}{
+		{"1.2.3", true},
+		{"1.0.0-rc.1", true},
+		{"1.2.3-beta-2", true},
+		{"1.0.0+build.1", true},
+		{"1.0.0+build-1", true},
+		{"1.0.0-att", false},
+		{"1.0.0.sig", false},
+		{"25.2.14-metadata", false},
+		{"latest", false},
+	}
+	for _, test := range tests {
+		t.Run(test.tag, func(t *testing.T) {
+			require.Equal(t, test.want, isInstallableOCIChartTag(test.tag))
+		})
+	}
+}
