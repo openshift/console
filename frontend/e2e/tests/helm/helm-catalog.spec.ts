@@ -144,7 +144,7 @@ test.describe('Helm Catalog', { tag: ['@helm', '@regression'] }, () => {
     const helmPage = new HelmPage(page);
     await helmPage.navigateToAddPage(ns);
     await expect(helmPage.getAddPageHelmCard()).toBeVisible({ timeout: 30_000 });
-    await expect(helmPage.getAddPageHelmCard()).toContainText('Helm Chart');
+    await expect(helmPage.getAddPageHelmCard()).toContainText('Helm chart');
   });
 
   test('shows chart versions dropdown for Quarkus chart (HR-06-TC05)', async ({
