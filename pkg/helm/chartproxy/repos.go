@@ -222,7 +222,8 @@ func getIndexFile(hr helmRepo) (*repo.IndexFile, error) {
 	// Default Pull includes the chart layer; PullOptWithChart(false) alone errors with
 	// "must specify at least one layer to pull (chart/prov)". Chart.Meta still comes
 	// from the config blob. We only do this once for the latest tag.
-	pullResult, err := regClient.Pull(ociRef + ":" + latest)
+	pullResult, err := regClient.Pull(ociRef+":"+latest, registry.PullOptWithChart(false),
+		registry.PullOptWithProv(true), registry.PullOptIgnoreMissingProv(true))
 	if err != nil {
 		return nil, fmt.Errorf("failed to pull registry artifact %s: %v", ociRef, err)
 	}

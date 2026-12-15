@@ -208,6 +208,15 @@ func TestGetChartInfoFromIndexEntry(t *testing.T) {
 			url:        "https://example.com/chart.tgz",
 			wantErr:    "invalid index entry",
 		},
+		{
+			name:        "valid chartName--repoName oci registry",
+			indexEntry:  "my--chart--my-repo",
+			namespace:   "default",
+			url:         "oci://registry.example.com/helm-charts/my--chart:0.1.0",
+			wantName:    "my--chart",
+			wantRepo:    "my-repo",
+			wantVersion: "0.1.0",
+		},
 	}
 
 	for _, tt := range tests {

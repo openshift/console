@@ -225,7 +225,8 @@ const HelmChartVersionDropdown: FC<HelmChartVersionDropdownProps> = ({
     }
   };
 
-  const isDisabled = _.isEmpty(helmChartVersions) || _.keys(helmChartVersions).length === 1;
+  const isDisabled =
+    _.isEmpty(helmChartVersions) || (_.keys(helmChartVersions).length === 1 && !!chartVersion);
 
   const helpText = helmAction === HelmActionType.Upgrade && t('Select the version to upgrade to.');
 
