@@ -12149,7 +12149,7 @@ __metadata:
     react-i18next: "npm:~16.5.8"
     react-redux: "npm:~9.2.0"
     react-refresh: "npm:^0.19.0"
-    react-router: "npm:~7.18.1"
+    react-router: "npm:~7.18.3"
     react-svg: "npm:^16.2.0"
     react-tagsinput: "npm:^3.20.3"
     react-virtualized: "npm:^9.22.6"
@@ -13344,9 +13344,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-router@npm:~7.18.1":
-  version: 7.18.1
-  resolution: "react-router@npm:7.18.1"
+"react-router@npm:~7.18.3":
+  version: 7.18.3
+  resolution: "react-router@npm:7.18.3"
   dependencies:
     cookie: "npm:^1.0.1"
     set-cookie-parser: "npm:^2.6.0"
@@ -13356,7 +13356,7 @@ __metadata:
   peerDependenciesMeta:
     react-dom:
       optional: true
-  checksum: 10c0/1a559de58d656bad5565f2232e4f4fab7e9f5282dfaf95bc24f195a06e7e85b281077fe5c21ed3ff527e3d90d930447e0d0bb0f0713950d2a56ad0f0377a7d09
+  checksum: 10c0/77686cad916f8928e6c4aeafe5f8dc26384e84897849ff7d771ddee67af02b788c103503d029ffa442f7bf42aa47b3779440e70fc1aeae90532120fae4036b0f
   languageName: node
   linkType: hard
 
