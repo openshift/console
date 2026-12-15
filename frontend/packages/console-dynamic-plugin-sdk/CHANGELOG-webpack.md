@@ -10,6 +10,12 @@ For current development version of Console, use `4.x.0-prerelease.n` packages.
 For 1.x plugin SDK packages, refer to "OpenShift Console Versions vs SDK Versions" compatibility table
 in [Console dynamic plugins README](./README.md).
 
+## 4.19.1 - 2027-01-11
+
+- Add `react-dom` and `react/jsx-runtime` as Console provided shared modules. Plugins provide
+  their own fallback version of these modules, so they remain compatible with Console versions
+  that do not provide them as shared modules. ([OCPBUGS-159215], [#17641])
+
 ## 4.19.0 - 2025-06-27
 
 > Initial release for OCP Console 4.19.
@@ -84,6 +90,7 @@ in [Console dynamic plugins README](./README.md).
 [OCPBUGS-42985]: https://issues.redhat.com/browse/OCPBUGS-42985
 [OCPBUGS-53030]: https://issues.redhat.com/browse/OCPBUGS-53030
 [OCPBUGS-55323]: https://issues.redhat.com/browse/OCPBUGS-55323
+[OCPBUGS-159215]: https://issues.redhat.com/browse/OCPBUGS-159215
 [#13188]: https://github.com/openshift/console/pull/13188
 [#13388]: https://github.com/openshift/console/pull/13388
 [#13521]: https://github.com/openshift/console/pull/13521
@@ -99,3 +106,4 @@ in [Console dynamic plugins README](./README.md).
 [#14620]: https://github.com/openshift/console/pull/14620
 [#14861]: https://github.com/openshift/console/pull/14861
 [#14993]: https://github.com/openshift/console/pull/14993
+[#17641]: https://github.com/openshift/console/pull/17641
