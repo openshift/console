@@ -169,9 +169,7 @@ const useDefaultSamples = (): Record<GroupVersionKind, Sample[]> => {
     [referenceForModel(ConsoleLinkModel)]: [
       {
         title: t('Add a link to the user menu'),
-        description: t(
-          'The user menu appears in the right side of the masthead below the username.',
-        ),
+        description: t('User menu links include link text and a URL.'),
         id: 'cl-user-menu',
         targetResource: getTargetResource(ConsoleLinkModel),
       },
@@ -243,9 +241,9 @@ const useDefaultSamples = (): Record<GroupVersionKind, Sample[]> => {
         targetResource: getTargetResource(ConsoleOperatorConfigModel),
       },
       {
-        title: t('Add sub-catalog types'),
+        title: t('Add subcatalog types'),
         description: t(
-          'Provides a list of all the available subcatalog types which are shown in the software catalog. The types must be added below spec customization developerCatalog',
+          'Provides a list of all the available subcatalog types that display in the software catalog. The types must be added below spec customization developerCatalog',
         ),
         id: 'devcatalog-types',
         snippet: true,
