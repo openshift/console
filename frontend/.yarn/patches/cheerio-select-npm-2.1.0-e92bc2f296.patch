@@ -1,0 +1,118 @@
+diff --git a/lib/esm/index.js b/lib/esm/index.js
+index ea6c7f018b0c336c1ebc29ca56a989175c642c35..f0d5281b261b1fd4c3d1b7110b5ef91214cb2d65 100644
+--- a/lib/esm/index.js
++++ b/lib/esm/index.js
+@@ -1,11 +1,11 @@
+ import { parse, SelectorType, isTraversal } from "css-what";
+-import { _compileToken as compileToken, prepareContext, } from "css-select";
++import { _compileUnsafe as compileToken, prepareContext, } from "css-select";
+ import * as DomUtils from "domutils";
++import { isTag } from "domhandler";
+ import * as boolbase from "boolbase";
+ import { getDocumentRoot, groupSelectors } from "./helpers.js";
+ import { isFilter, getLimit, } from "./positionals.js";
+ // Re-export pseudo extension points
+-export { filters, pseudos, aliases } from "css-select";
+ const UNIVERSAL_SELECTOR = {
+     type: SelectorType.Universal,
+     namespace: null,
+@@ -82,7 +82,7 @@ function filterParsed(selector, elements, options) {
+     for (let i = 0; i < filteredSelectors.length && (found === null || found === void 0 ? void 0 : found.size) !== elements.length; i++) {
+         const filteredSelector = filteredSelectors[i];
+         const missing = found
+-            ? elements.filter((e) => DomUtils.isTag(e) && !found.has(e))
++            ? elements.filter((e) => isTag(e) && !found.has(e))
+             : elements;
+         if (missing.length === 0)
+             break;
+@@ -170,9 +171,9 @@ function findFilterElements(root, selector, options, queryForSelector, totalLimi
+      * pseudo.
+      */
+     const elemsNoLimit = sub.length === 0 && !Array.isArray(root)
+-        ? DomUtils.getChildren(root).filter(DomUtils.isTag)
++        ? DomUtils.getChildren(root).filter(isTag)
+         : sub.length === 0
+-            ? (Array.isArray(root) ? root : [root]).filter(DomUtils.isTag)
++            ? (Array.isArray(root) ? root : [root]).filter(isTag)
+             : queryForSelector || sub.some(isTraversal)
+                 ? findElements(root, [sub], options, limit)
+                 : filterElements(root, [sub], options);
+@@ -229,10 +230,10 @@ function findElements(root, sel, options, limit) {
+ }
+ function find(root, query, limit = Infinity) {
+     const elems = prepareContext(root, DomUtils, query.shouldTestNextSiblings);
+-    return DomUtils.find((node) => DomUtils.isTag(node) && query(node), elems, true, limit);
++    return DomUtils.find((node) => isTag(node) && query(node), elems, true, limit);
+ }
+ function filterElements(elements, sel, options) {
+-    const els = (Array.isArray(elements) ? elements : [elements]).filter(DomUtils.isTag);
++    const els = (Array.isArray(elements) ? elements : [elements]).filter(isTag);
+     if (els.length === 0)
+         return els;
+     const query = compileToken(sel, options);
+diff --git a/lib/index.js b/lib/index.js
+index 9366d713914a87fa7f2691629b0e652d2c150724..f12d6bac3f4e1b2fc359232ee4bada1d3055febc 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -47,6 +47,7 @@ exports.select = exports.filter = exports.some = exports.is = exports.aliases =
+ var css_what_1 = require("css-what");
+ var css_select_1 = require("css-select");
+ var DomUtils = __importStar(require("domutils"));
++var domhandler_1 = require("domhandler");
+ var boolbase = __importStar(require("boolbase"));
+ var helpers_js_1 = require("./helpers.js");
+ var positionals_js_1 = require("./positionals.js");
+@@ -74,7 +75,7 @@ function some(elements, selector, options) {
+     if (typeof selector === "function")
+         return elements.some(selector);
+     var _a = (0, helpers_js_1.groupSelectors)((0, css_what_1.parse)(selector)), plain = _a[0], filtered = _a[1];
+-    return ((plain.length > 0 && elements.some((0, css_select_1._compileToken)(plain, options))) ||
++    return ((plain.length > 0 && elements.some((0, css_select_1._compileUnsafe)(plain, options))) ||
+         filtered.some(function (sel) { return filterBySelector(sel, elements, options).length > 0; }));
+ }
+ exports.some = some;
+@@ -137,7 +138,7 @@ function filterParsed(selector, elements, options) {
+     for (var i = 0; i < filteredSelectors.length && (found === null || found === void 0 ? void 0 : found.size) !== elements.length; i++) {
+         var filteredSelector = filteredSelectors[i];
+         var missing = found
+-            ? elements.filter(function (e) { return DomUtils.isTag(e) && !found.has(e); })
++            ? elements.filter(function (e) { return (0, domhandler_1.isTag)(e) && !found.has(e); })
+             : elements;
+         if (missing.length === 0)
+             break;
+@@ -232,9 +233,9 @@ function findFilterElements(root, selector, options, queryForSelector, totalLimi
+      * pseudo.
+      */
+     var elemsNoLimit = sub.length === 0 && !Array.isArray(root)
+-        ? DomUtils.getChildren(root).filter(DomUtils.isTag)
++        ? DomUtils.getChildren(root).filter(domhandler_1.isTag)
+         : sub.length === 0
+-            ? (Array.isArray(root) ? root : [root]).filter(DomUtils.isTag)
++            ? (Array.isArray(root) ? root : [root]).filter(domhandler_1.isTag)
+             : queryForSelector || sub.some(css_what_1.isTraversal)
+                 ? findElements(root, [sub], options, limit)
+                 : filterElements(root, [sub], options);
+@@ -284,19 +285,19 @@ function findFilterElements(root, selector, options, queryForSelector, totalLimi
+                 filterElements(result, [remainingSelector], options);
+ }
+ function findElements(root, sel, options, limit) {
+-    var query = (0, css_select_1._compileToken)(sel, options, root);
++    var query = (0, css_select_1._compileUnsafe)(sel, options, root);
+     return find(root, query, limit);
+ }
+ function find(root, query, limit) {
+     if (limit === void 0) { limit = Infinity; }
+     var elems = (0, css_select_1.prepareContext)(root, DomUtils, query.shouldTestNextSiblings);
+-    return DomUtils.find(function (node) { return DomUtils.isTag(node) && query(node); }, elems, true, limit);
++    return DomUtils.find(function (node) { return (0, domhandler_1.isTag)(node) && query(node); }, elems, true, limit);
+ }
+ function filterElements(elements, sel, options) {
+-    var els = (Array.isArray(elements) ? elements : [elements]).filter(DomUtils.isTag);
++    var els = (Array.isArray(elements) ? elements : [elements]).filter(domhandler_1.isTag);
+     if (els.length === 0)
+         return els;
+-    var query = (0, css_select_1._compileToken)(sel, options);
++    var query = (0, css_select_1._compileUnsafe)(sel, options);
+     return query === boolbase.trueFunc ? els : els.filter(query);
+ }
+ //# sourceMappingURL=index.js.map
