@@ -78,18 +78,18 @@ const CreateHelmChartRepositoryForm: FC<
         : t('Create ProjectHelmChartRepository')
       : existingRepo
         ? t('Edit {{label}}', { label: existingRepo.kind })
-        : t('Create Helm Chart Repository');
+        : t('Create Helm chart repository');
 
   const formDescription =
     !showScopeType && formData.scope === ProjectHelmChartRepositoryModel.kind
       ? existingRepo
-        ? t('Update Helm Chart repository in the namespace.')
-        : t('Add Helm Chart repository in the namespace.')
+        ? t('Update Helm chart repository in the namespace.')
+        : t('Add Helm chart repository in the namespace.')
       : existingRepo
         ? existingRepo.kind === ProjectHelmChartRepositoryModel.kind
-          ? t('Update Helm Chart repository in the namespace.')
-          : t('Update the Helm Chart repository.')
-        : t('Add Helm Chart repository.');
+          ? t('Update Helm chart repository in the namespace.')
+          : t('Update the Helm chart repository.')
+        : t('Add Helm chart repository.');
 
   return (
     <FlexForm onSubmit={handleSubmit}>

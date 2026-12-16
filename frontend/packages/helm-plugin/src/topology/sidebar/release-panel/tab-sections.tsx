@@ -22,7 +22,7 @@ const HelmReleasePanelDetailsTabSection: FC<{ element: GraphElement }> = ({ elem
           }),
         }}
       />
-      <p>{t('Status Box')}</p>
+      <p>{t('Status box')}</p>
     </>
   ) : (
     <HelmReleaseOverview obj={secret} customData={undefined} />

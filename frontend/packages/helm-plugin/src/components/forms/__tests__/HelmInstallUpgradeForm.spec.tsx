@@ -179,7 +179,7 @@ describe('HelmInstallUpgradeForm', () => {
     renderWithProviders(<HelmInstallUpgradeForm {...newProps} />);
 
     expect(
-      screen.getByText(/The Helm Chart is currently unavailable. Error: Chart not reachable/i),
+      screen.getByText(/The Helm chart is currently unavailable. Error: Chart not reachable/i),
     ).toBeTruthy();
   });
 

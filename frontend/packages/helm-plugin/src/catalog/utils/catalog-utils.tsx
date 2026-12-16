@@ -66,7 +66,7 @@ export const normalizeHelmCharts = (
               <span style={{ verticalAlign: 'middle' }}>{displayName}</span>{' '}
               <Tooltip
                 content={t(
-                  'helm-plugin~A trusted partner provides this Helm Chart and has verified it for ease of integration.',
+                  'helm-plugin~A trusted partner provides this Helm chart and has verified it for ease of integration.',
                 )}
               >
                 <img src={certifiedIcon} alt={t('helm-plugin~Certified')} />

@@ -143,7 +143,7 @@ const CreateHelmChartRepository: FC<CreateHelmChartRepositoryProps> = ({
 
     return resourceCall
       .then(() => {
-        fireTelemetryEvent('Helm Chart Repository', {
+        fireTelemetryEvent('Helm chart repository', {
           helmChartRepositoryScope:
             values.formData?.scope === ProjectHelmChartRepositoryModel.kind
               ? 'namespace'

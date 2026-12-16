@@ -169,7 +169,7 @@ const HelmInstallUpgradePage: FC = () => {
         }
       } catch (err) {
         actions.setStatus({
-          submitError: t('Invalid Form Schema - {{errorText}}', {
+          submitError: t('Invalid form schema - {{errorText}}', {
             errorText: err.toString(),
           }),
         });

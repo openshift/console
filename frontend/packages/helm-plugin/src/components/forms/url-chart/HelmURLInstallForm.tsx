@@ -112,8 +112,8 @@ const HelmURLInstallForm: FC<FormikProps<HelmURLInstallFormData> & HelmURLInstal
       <FormBody flexLayout>
         <FormHeader title={t('Configure Helm release')} helpText={formHelpText} marginBottom="lg" />
         {chartError && (
-          <Alert variant="danger" isInline title={t('You cannot install the Helm Chart.')}>
-            {t('The Helm Chart is currently unavailable. {{chartError}}', {
+          <Alert variant="danger" isInline title={t('You cannot install the Helm chart.')}>
+            {t('The Helm chart is currently unavailable. {{chartError}}', {
               chartError: chartError.message,
             })}
           </Alert>
@@ -171,7 +171,7 @@ const HelmURLInstallForm: FC<FormikProps<HelmURLInstallFormData> & HelmURLInstal
             <Alert
               variant="info"
               title={t(
-                "Helm release is not configurable since the Helm Chart doesn't define any values.",
+                "Helm release is not configurable since the Helm chart doesn't define any values.",
               )}
               isInline
             />

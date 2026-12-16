@@ -15,7 +15,7 @@ const ProjectNamespaceCell: FC<{ kind: string; namespace: string }> = ({ kind, n
   return kind === ProjectHelmChartRepositoryModel.kind ? (
     <ResourceLink kind="Namespace" name={namespace} />
   ) : (
-    <>{t('All Namespaces')}</>
+    <>{t('All namespaces')}</>
   );
 };
 

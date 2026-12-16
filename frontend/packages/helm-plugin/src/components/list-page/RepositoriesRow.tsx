@@ -18,7 +18,7 @@ const CombinedNamespaceCell: FC<{ namespace?: string }> = ({ namespace }) => {
   return namespace ? (
     <ResourceLink kind="Namespace" name={namespace} />
   ) : (
-    <>{t('All Namespaces')}</>
+    <>{t('All namespaces')}</>
   );
 };
 

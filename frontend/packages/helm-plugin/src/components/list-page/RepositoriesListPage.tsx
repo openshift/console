@@ -107,7 +107,7 @@ const RepositoriesPage: FC<RepositoriesPageProps> = ({
 
   return (
     <>
-      <DocumentTitle>{t('Helm Repositories')}</DocumentTitle>
+      <DocumentTitle>{t('Helm repositories')}</DocumentTitle>
       <MultiListPage
         namespace={namespace}
         flatten={flatten}

@@ -163,8 +163,8 @@ const HelmInstallUpgradeForm: FC<
       <FormBody flexLayout>
         <FormHeader title={title} helpText={formHelpText} marginBottom="lg" />
         {chartError && (
-          <Alert variant="danger" isInline title={t('Helm Chart cannot be installed')}>
-            {t('The Helm Chart is currently unavailable. {{chartError}}', {
+          <Alert variant="danger" isInline title={t('Helm chart cannot be installed')}>
+            {t('The Helm chart is currently unavailable. {{chartError}}', {
               chartError,
             })}
           </Alert>
@@ -243,7 +243,7 @@ const HelmInstallUpgradeForm: FC<
             <Alert
               variant="info"
               title={t(
-                "Helm release is not configurable since the Helm Chart doesn't define any values.",
+                "Helm release is not configurable since the Helm chart doesn't define any values.",
               )}
               isInline
             />

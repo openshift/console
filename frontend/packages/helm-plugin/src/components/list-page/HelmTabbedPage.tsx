@@ -69,7 +69,7 @@ const HelmPage: FC<{ mock?: boolean; namespace: string | undefined }> = ({ mock,
     },
     helmChartInstallation: {
       label:
-        projectHelmChartCreateAccess || helmChartCreateAccess ? t('Helm Chart URL') : undefined,
+        projectHelmChartCreateAccess || helmChartCreateAccess ? t('Helm chart URL') : undefined,
       onSelection: () => `/helm/ns/${namespace || 'default'}/url-chart`,
     },
   };

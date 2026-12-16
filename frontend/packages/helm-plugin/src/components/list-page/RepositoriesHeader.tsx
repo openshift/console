@@ -25,7 +25,7 @@ export const useRepositoriesColumns = (): {
         id: tableColumnInfo[0].id,
       },
       {
-        title: t('Display Name'),
+        title: t('Display name'),
         id: tableColumnInfo[1].id,
         sort: 'spec.name',
         props: {
