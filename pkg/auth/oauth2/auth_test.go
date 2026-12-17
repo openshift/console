@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"testing"
 
 	"k8s.io/client-go/rest"
@@ -341,4 +342,144 @@ func makeAuthenticator() (*OAuth2Authenticator, error) {
 	}
 
 	return newUnstartedAuthenticator(ccfg), nil
+}
+
+func TestIsGoogleIssuer(t *testing.T) {
+	tests := []struct {
+		issuerURL string
+		want      bool
+	}{
+		{"https://accounts.google.com", true},
+		{"https://accounts.google.com/", true},
+		{"http://accounts.google.com", true},
+		{"https://keycloak.example.com/realms/master", false},
+		{"https://accounts.google.com.evil.com", false},
+		{"https://google.com", false},
+		{"", false},
+		{"::not-a-url", false},
+	}
+	for _, tt := range tests {
+		if got := isGoogleIssuer(tt.issuerURL); got != tt.want {
+			t.Errorf("isGoogleIssuer(%q) = %v, want %v", tt.issuerURL, got, tt.want)
+		}
+	}
+}
+
+func TestLoginFuncOfflineAccess(t *testing.T) {
+	p := &mockOIDCProvider{}
+	s := httptest.NewServer(http.HandlerFunc(p.handleDiscovery))
+	defer s.Close()
+	p.issuer = s.URL
+
+	ccfg := &Config{
+		ClientID:     "fake-client-id",
+		ClientSecret: "fake-secret",
+		Scope:        []string{"openid", "offline_access"},
+		RedirectURL:  "https://console.example.com/auth/callback",
+		IssuerURL:    p.issuer,
+		ErrorURL:     "/auth/error",
+		SuccessURL:   "/",
+		CookiePath:   "/",
+		K8sConfig:    &rest.Config{},
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	a, err := NewOAuth2Authenticator(ctx, ccfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	loginLocation := func(t *testing.T) *url.URL {
+		t.Helper()
+		rr := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "https://console.example.com/", nil)
+		a.LoginFunc(rr, req)
+		u, err := url.Parse(rr.Header().Get("Location"))
+		if err != nil {
+			t.Fatalf("failed to parse location header: %v", err)
+		}
+		return u
+	}
+
+	t.Run("google issuer requests offline access via auth params", func(t *testing.T) {
+		a.googleIssuer = true // the mock issuer host is not accounts.google.com
+		u := loginLocation(t)
+		q := u.Query()
+		if got := q.Get("access_type"); got != "offline" {
+			t.Errorf("access_type = %q, want %q", got, "offline")
+		}
+		if got := q.Get("prompt"); got != "consent" {
+			t.Errorf("prompt = %q, want %q", got, "consent")
+		}
+	})
+
+	t.Run("non-google issuer sends no offline access auth params", func(t *testing.T) {
+		a.googleIssuer = false
+		u := loginLocation(t)
+		q := u.Query()
+		for _, param := range []string{"access_type", "prompt"} {
+			if _, ok := q[param]; ok {
+				t.Errorf("unexpected %s param in auth URL: %s", param, u)
+			}
+		}
+	})
+}
+
+func TestOfflineAccessScope(t *testing.T) {
+	tests := []struct {
+		name       string
+		authSource AuthSource
+		issuerURL  string
+		scope      []string
+		wantScope  []string
+	}{
+		{
+			name:      "OIDC adds offline_access",
+			issuerURL: "https://keycloak.example.com/realms/master",
+			scope:     []string{"openid"},
+			wantScope: []string{"openid", "offline_access"},
+		},
+		{
+			name:      "OIDC does not duplicate offline_access",
+			issuerURL: "https://keycloak.example.com/realms/master",
+			scope:     []string{"openid", "offline_access"},
+			wantScope: []string{"openid", "offline_access"},
+		},
+		{
+			name:      "google issuer skips offline_access",
+			issuerURL: "https://accounts.google.com",
+			scope:     []string{"openid"},
+			wantScope: []string{"openid"},
+		},
+		{
+			name:       "openshift source is unchanged",
+			authSource: AuthSourceOpenShift,
+			issuerURL:  "https://api.cluster.example.com",
+			scope:      []string{"user:full"},
+			wantScope:  []string{"user:full"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ccfg, err := (&Config{
+				AuthSource:   tt.authSource,
+				ClientID:     "fake-client-id",
+				ClientSecret: "fake-secret",
+				Scope:        tt.scope,
+				RedirectURL:  "http://example.com/callback",
+				IssuerURL:    tt.issuerURL,
+			}).Complete()
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			a := newUnstartedAuthenticator(ccfg)
+			if !reflect.DeepEqual(a.scopes, tt.wantScope) {
+				t.Errorf("scopes = %v, want %v", a.scopes, tt.wantScope)
+			}
+		})
+	}
 }

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
@@ -53,6 +54,8 @@ type OAuth2Authenticator struct {
 	clientID     string
 	clientSecret string
 	scopes       []string
+	authSource   AuthSource
+	googleIssuer bool
 
 	loginMethod
 
@@ -297,12 +300,14 @@ func (a *OAuth2Authenticator) oauth2ConfigForHost(host string) *oauth2.Config {
 }
 
 func newUnstartedAuthenticator(c *completedConfig) *OAuth2Authenticator {
-	return &OAuth2Authenticator{
+	a := &OAuth2Authenticator{
 		clientFunc: c.clientFunc,
 
 		clientID:     c.ClientID,
 		clientSecret: c.ClientSecret,
 		scopes:       c.Scope,
+		authSource:   c.AuthSource,
+		googleIssuer: isGoogleIssuer(c.IssuerURL),
 
 		redirectURL:          c.RedirectURL,
 		errorURL:             c.ErrorURL,
@@ -313,6 +318,28 @@ func newUnstartedAuthenticator(c *completedConfig) *OAuth2Authenticator {
 		ocLoginCommand:       c.OCLoginCommand,
 		allowedRedirectHosts: c.AllowedRedirectHosts,
 	}
+
+	// For external OIDC providers, request a refresh token (offline access) so a
+	// session can be re-established without an interactive login — see LoginFunc
+	// for the full story. Google rejects the offline_access scope (HTTP 400
+	// invalid_scope); for a Google issuer the refresh token is requested via
+	// authorization request params instead.
+	if c.AuthSource == AuthSourceOIDC && !a.googleIssuer && !slices.Contains(a.scopes, oidc.ScopeOfflineAccess) {
+		a.scopes = append(a.scopes, oidc.ScopeOfflineAccess)
+	}
+
+	return a
+}
+
+// googleIssuerHost is the OIDC issuer host of Google's identity platform.
+const googleIssuerHost = "accounts.google.com"
+
+// isGoogleIssuer reports whether the given OIDC issuer URL belongs to Google.
+// Google does not honor the standard `offline_access` scope; it returns a
+// refresh token only when the authorization request carries access_type=offline.
+func isGoogleIssuer(issuerURL string) bool {
+	u, err := url.Parse(issuerURL)
+	return err == nil && u.Host == googleIssuerHost
 }
 
 // LoginFunc redirects to the OIDC provider for user login.
@@ -336,7 +363,24 @@ func (a *OAuth2Authenticator) LoginFunc(w http.ResponseWriter, r *http.Request) 
 		MaxAge:   300,
 	}
 	http.SetCookie(w, &cookie)
-	http.Redirect(w, r, a.oauth2ConfigForHost(r.Host).AuthCodeURL(state), http.StatusSeeOther)
+
+	// For external OIDC providers, request a refresh token so a session can be
+	// re-established without an interactive login — e.g. after the short-lived
+	// access token expires, after a pod restart, or when a request is
+	// load-balanced to another replica that has no in-memory session (the OIDC
+	// login path recovers a cross-pod session only from the refresh-token cookie;
+	// see pkg/auth/oauth2/auth_oidc.go getLoginState). The standard way to ask
+	// for one is the `offline_access` scope (added in newUnstartedAuthenticator).
+	// Google rejects that scope (400 invalid_scope), so for a Google issuer it is
+	// skipped and we instead pass access_type=offline, plus prompt=consent to
+	// force Google to re-issue a refresh token even for already-consented
+	// accounts. Not applied to the OpenShift OAuth source, whose tokens work
+	// differently.
+	authCodeOpts := []oauth2.AuthCodeOption{}
+	if a.authSource == AuthSourceOIDC && a.googleIssuer {
+		authCodeOpts = append(authCodeOpts, oauth2.AccessTypeOffline, oauth2.ApprovalForce)
+	}
+	http.Redirect(w, r, a.oauth2ConfigForHost(r.Host).AuthCodeURL(state, authCodeOpts...), http.StatusSeeOther)
 }
 
 // LogoutFunc cleans up session cookies.
