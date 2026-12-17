@@ -161,6 +161,37 @@ describe('useUserPreference store', () => {
 
     expect(result.current[0]).toBe('b');
   });
+
+  it('ignores a failed write that a newer write from the same consumer has superseded', async () => {
+    const store = createUserSettingsStore();
+    act(() => {
+      store.setSnapshot(loadedSnapshot({ 'key.a': '"a"' }));
+    });
+    const rejectWrites: ((error: Error) => void)[] = [];
+    store.setUpdateKey(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectWrites.push(reject);
+        }),
+    );
+
+    const { result } = renderHookWithProviders(() => useUserPreference('key.a', 'default', false), {
+      initialState,
+      userSettingsStore: store,
+    });
+    act(() => {
+      result.current[1]('b');
+    });
+    act(() => {
+      result.current[1]('c');
+    });
+
+    await act(async () => {
+      rejectWrites[0](new Error('update failed'));
+    });
+
+    expect(result.current[0]).toBe('c');
+  });
 });
 
 describe('useUserPreference upgrade compatibility', () => {

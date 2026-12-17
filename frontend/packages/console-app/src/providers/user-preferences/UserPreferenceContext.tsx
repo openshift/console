@@ -35,8 +35,11 @@ export interface UserSettingsStore {
   getSnapshot: () => UserSettingsSnapshot;
   /**
    * Persist a single already-serialized value for the given sanitized key.
-   * Resolves once the value has been written. Rejects (after reverting any
-   * optimistic snapshot update) so callers can revert their own local copy.
+   * Resolves once the value, or a newer value for the same key, has been
+   * written, or once the write is abandoned because the storage backend
+   * changed. Rejects only when the newest value for the key failed to persist,
+   * after reverting the key to its latest durable value, so callers can revert
+   * their own local copy too.
    *
    * Before a storage backend is wired up this is a no-op; that window is safe
    * because writes are gated on `loaded`, which only becomes `true` from inside
@@ -128,22 +131,282 @@ const optimisticallySetKey = (
   });
 };
 
-// Undo an optimistic update after a failed write, restoring the key to its
-// previous serialized value (or removing it when it had none). Rebased on the
-// latest snapshot so a concurrent write to a different key is preserved.
-const revertKey = (
+// Set a single serialized value, or remove the key when `undefined`. Rebased on
+// the latest snapshot so a concurrent write to a different key is preserved.
+const setKey = (
   store: MutableUserSettingsStore,
   sanitizedKey: string,
-  previousValue: string | undefined,
+  value: string | undefined,
 ): void => {
   const snapshot = store.getSnapshot();
+  if (snapshot.data[sanitizedKey] === value) {
+    return;
+  }
   const data = { ...snapshot.data };
-  if (previousValue === undefined) {
+  if (value === undefined) {
     delete data[sanitizedKey];
   } else {
-    data[sanitizedKey] = previousValue;
+    data[sanitizedKey] = value;
   }
   store.setSnapshot({ ...snapshot, data });
+};
+
+const DECIMAL_RESOURCE_VERSION = /^[1-9][0-9]*$/;
+
+const isDecimalResourceVersion = (version: string | undefined): version is string =>
+  !!version && DECIMAL_RESOURCE_VERSION.test(version);
+
+/**
+ * Orders two resource versions of the same resource type as documented by the
+ * Kubernetes API: a longer decimal string is greater and equal lengths compare
+ * lexically. Returns `undefined` when either version is not a well-formed
+ * decimal, in which case the versions can only be checked for equality.
+ */
+const compareResourceVersions = (
+  a: string | undefined,
+  b: string | undefined,
+): number | undefined => {
+  if (!isDecimalResourceVersion(a) || !isDecimalResourceVersion(b)) {
+    return undefined;
+  }
+  if (a.length !== b.length) {
+    return a.length < b.length ? -1 : 1;
+  }
+  if (a === b) {
+    return 0;
+  }
+  return a < b ? -1 : 1;
+};
+
+// Versions that can't be ordered never block an update.
+const isNotOlder = (version: string | undefined, reference: string | undefined): boolean =>
+  (compareResourceVersions(version, reference) ?? 0) >= 0;
+
+const getUserSettingsConfigMapName = (userUid: string): string => `user-settings-${userUid}`;
+
+interface Waiter {
+  resolve: VoidFunction;
+  reject: (error: unknown) => void;
+}
+
+/** A value to PATCH, with the ConfigMap known when it was set. */
+interface QueuedValue {
+  value: string;
+  configMap: K8sResourceKind | undefined;
+}
+
+/** Local write state for one key while it is pending or not yet seen by the watch. */
+interface PendingKeyWrite {
+  /** Newest local value, shown in the store until the backend catches up. */
+  intent: string | undefined;
+  inFlight: boolean;
+  /** Newest value waiting for the in-flight PATCH. */
+  queued?: QueuedValue;
+  inFlightWaiters: Waiter[];
+  queuedWaiters: Waiter[];
+  /** Newest server value known for the key and the version it was learned at. */
+  durable: string | undefined;
+  durableVersion?: string;
+  /** Version the watch must reach before its value replaces `intent`. */
+  acknowledgedVersion?: string;
+}
+
+/** Write state for one user's settings ConfigMap; discarded when the user or backend changes. */
+interface ConfigMapWriteSession {
+  disposed: boolean;
+  configMapName: string;
+  /** Newest comparable resource version accepted from the watch. */
+  acceptedVersion?: string;
+  pending: Map<string, PendingKeyWrite>;
+}
+
+const isSessionConfigMap = (
+  configMap: K8sResourceKind | undefined,
+  session: ConfigMapWriteSession,
+): boolean =>
+  configMap?.metadata?.name === session.configMapName &&
+  configMap.metadata.namespace === USER_SETTING_CONFIGMAP_NAMESPACE;
+
+// Whether the watch has delivered this comparable version or a newer one.
+const watchHasReached = (session: ConfigMapWriteSession, version: string | undefined): boolean =>
+  (compareResourceVersions(session.acceptedVersion, version) ?? -1) >= 0;
+
+/**
+ * Creates the ConfigMap `updateKey` for one session. PATCHes are serialized per
+ * key (only the newest queued value is sent next), and a failure reverts the
+ * key to its latest durable value only when no newer value is queued.
+ */
+const createConfigMapWriter = (
+  store: MutableUserSettingsStore,
+  session: ConfigMapWriteSession,
+  getConfigMap: () => K8sResourceKind | undefined,
+): UserSettingsStore['updateKey'] => {
+  function isActive(key: string, write: PendingKeyWrite): boolean {
+    return !session.disposed && session.pending.get(key) === write;
+  }
+
+  function takeInFlightWaiters(write: PendingKeyWrite): Waiter[] {
+    const waiters = write.inFlightWaiters;
+    write.inFlightWaiters = [];
+    return waiters;
+  }
+
+  function takeQueued(write: PendingKeyWrite): QueuedValue {
+    const { queued } = write;
+    write.queued = undefined;
+    write.inFlightWaiters = write.queuedWaiters;
+    write.queuedWaiters = [];
+    return queued;
+  }
+
+  // Settles a successful PATCH and returns the queued value to send next, if any.
+  function onAcknowledged(
+    key: string,
+    write: PendingKeyWrite,
+    value: string,
+    response: K8sResourceKind | undefined,
+  ): QueuedValue | undefined {
+    if (!isActive(key, write)) {
+      return undefined;
+    }
+    const version = response?.metadata?.resourceVersion;
+    // Never let an older response replace a value already seen from the watch.
+    if (isNotOlder(version, write.durableVersion)) {
+      write.durable = response?.data?.[key] ?? value;
+      write.durableVersion = isDecimalResourceVersion(version) ? version : write.durableVersion;
+    }
+    takeInFlightWaiters(write).forEach(({ resolve }) => resolve());
+    if (write.queued !== undefined) {
+      return takeQueued(write);
+    }
+    write.inFlight = false;
+    if (!isDecimalResourceVersion(version) || watchHasReached(session, version)) {
+      session.pending.delete(key);
+      setKey(store, key, write.durable);
+    } else {
+      write.acknowledgedVersion = version;
+    }
+    return undefined;
+  }
+
+  // Settles a failed PATCH and returns the queued value to send next, if any.
+  function onFailed(key: string, write: PendingKeyWrite, error: unknown): QueuedValue | undefined {
+    if (!isActive(key, write)) {
+      return undefined;
+    }
+    if (write.queued !== undefined) {
+      // The failed value was superseded; its callers settle with the newer write.
+      write.queuedWaiters = [...takeInFlightWaiters(write), ...write.queuedWaiters];
+      return takeQueued(write);
+    }
+    write.inFlight = false;
+    write.intent = write.durable;
+    if (
+      isDecimalResourceVersion(write.durableVersion) &&
+      !watchHasReached(session, write.durableVersion)
+    ) {
+      // Keep guarding a durable value the watch has not shown yet.
+      write.acknowledgedVersion = write.durableVersion;
+    } else {
+      session.pending.delete(key);
+    }
+    const waiters = takeInFlightWaiters(write);
+    try {
+      setKey(store, key, write.durable);
+    } finally {
+      waiters.forEach(({ reject }) => reject(error));
+    }
+    return undefined;
+  }
+
+  async function patch(key: string, { value, configMap }: QueuedValue) {
+    if (!isSessionConfigMap(configMap, session)) {
+      throw new Error(`User settings ConfigMap ${session.configMapName} is not loaded`);
+    }
+    return updateConfigMap(configMap, key, value);
+  }
+
+  // Sends the value, then each newer queued value, one PATCH at a time.
+  async function send(key: string, write: PendingKeyWrite, first: QueuedValue): Promise<void> {
+    let next: QueuedValue | undefined = first;
+    while (next) {
+      const { value } = next;
+      write.inFlight = true;
+      write.acknowledgedVersion = undefined;
+      let response: K8sResourceKind | undefined;
+      let failure: { error: unknown } | undefined;
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        response = await patch(key, next);
+      } catch (error) {
+        failure = { error };
+      }
+      next = failure
+        ? onFailed(key, write, failure.error)
+        : onAcknowledged(key, write, value, response);
+    }
+  }
+
+  return (key, value) => {
+    if (session.disposed) {
+      return Promise.resolve();
+    }
+    const write: PendingKeyWrite = session.pending.get(key) ?? {
+      intent: value,
+      inFlight: false,
+      inFlightWaiters: [],
+      queuedWaiters: [],
+      durable: store.getSnapshot().data[key],
+      durableVersion: session.acceptedVersion,
+    };
+    session.pending.set(key, write);
+    write.intent = value;
+    optimisticallySetKey(store, key, value);
+    const configMap = getConfigMap();
+    return new Promise<void>((resolve, reject) => {
+      if (write.inFlight) {
+        write.queued = { value, configMap };
+        write.queuedWaiters.push({ resolve, reject });
+      } else {
+        write.inFlightWaiters.push({ resolve, reject });
+        send(key, write, { value, configMap });
+      }
+    });
+  };
+};
+
+// Mirror a watched ConfigMap over pending local values; `undefined` for an older replay.
+const mergeWatchedConfigMap = (
+  session: ConfigMapWriteSession,
+  configMap: K8sResourceKind,
+): UserSettingsSnapshot['data'] | undefined => {
+  const version = configMap.metadata?.resourceVersion;
+  if ((compareResourceVersions(version, session.acceptedVersion) ?? 0) < 0) {
+    return undefined;
+  }
+  if (isDecimalResourceVersion(version)) {
+    session.acceptedVersion = version;
+  }
+  if (session.pending.size === 0) {
+    return configMap.data ?? {};
+  }
+  const data = { ...(configMap.data ?? {}) };
+  session.pending.forEach((write, key) => {
+    if (!write.inFlight && isNotOlder(version, write.acknowledgedVersion)) {
+      session.pending.delete(key);
+      return;
+    }
+    if (write.inFlight && isNotOlder(version, write.durableVersion)) {
+      write.durable = configMap.data?.[key];
+      write.durableVersion = isDecimalResourceVersion(version) ? version : write.durableVersion;
+    }
+    if (write.intent === undefined) {
+      delete data[key];
+    } else {
+      data[key] = write.intent;
+    }
+  });
+  return data;
 };
 
 /**
@@ -222,7 +485,7 @@ const useLocalStorageBackend = (
         console.error(`Error while updating storage for key ${storageKey}`, err);
         // Roll back the optimistic update and surface the failure so the caller
         // can revert its local copy too.
-        revertKey(store, sanitizedKey, previousValue);
+        setKey(store, sanitizedKey, previousValue);
         throw err;
       }
 
@@ -293,7 +556,7 @@ const useConfigMapBackend = (
             kind: ConfigMapModel.kind,
             namespace: USER_SETTING_CONFIGMAP_NAMESPACE,
             isList: false,
-            name: `user-settings-${userUid}`,
+            name: getUserSettingsConfigMapName(userUid),
           },
     [enabled, userUid, isLocalStorage],
   );
@@ -328,41 +591,49 @@ const useConfigMapBackend = (
   // so a later userUid change can still create that user's ConfigMap.
   const creatingRef = useRef(false);
 
-  // When switching into ConfigMap mode (e.g. impersonation just ended), the
-  // snapshot may still be marked `loaded` by the previous localStorage/
-  // sessionStorage backend. Reset it to unloaded until the ConfigMap watch
-  // delivers data, so that writes stay gated (the ConfigMap updateKey needs
-  // ConfigMap metadata, which isn't available yet) and consumers re-seed from
-  // the ConfigMap rather than persisting against a ConfigMap that hasn't loaded.
+  // The user whose ConfigMap the snapshot currently mirrors.
+  const mirroredUserUidRef = useRef<string | undefined>(undefined);
+
+  // Reset to unloaded on entering ConfigMap mode or switching users, until the watch delivers data.
   useEffect(() => {
     if (!enabled || isLocalStorage) {
       return;
     }
-    if (store.getSnapshot().isLocalStorage) {
+    const mirroredUserUid = mirroredUserUidRef.current;
+    if (
+      store.getSnapshot().isLocalStorage ||
+      (mirroredUserUid !== undefined && mirroredUserUid !== userUid)
+    ) {
+      mirroredUserUidRef.current = undefined;
       store.setSnapshot({ data: {}, loaded: false, isLocalStorage: false });
     }
-  }, [enabled, isLocalStorage, store]);
+  }, [enabled, isLocalStorage, userUid, store]);
 
-  // Wire up writes to the ConfigMap.
+  const sessionRef = useRef<ConfigMapWriteSession | null>(null);
+
+  // Wire up writes scoped to the current user's ConfigMap session.
   useEffect(() => {
-    if (!enabled || isLocalStorage) {
-      return;
+    if (!enabled || isLocalStorage || !userUid) {
+      return undefined;
     }
-    store.setUpdateKey(async (sanitizedKey, serializedValue) => {
-      const previousValue = store.getSnapshot().data[sanitizedKey];
-      // Optimistically update the shared store; the watch will deliver the
-      // authoritative value shortly after.
-      optimisticallySetKey(store, sanitizedKey, serializedValue);
-      try {
-        await updateConfigMap(cfDataRef.current, sanitizedKey, serializedValue);
-      } catch (err) {
-        // Roll back the optimistic update and surface the failure so the caller
-        // can revert its local copy too.
-        revertKey(store, sanitizedKey, previousValue);
-        throw err;
+    const session: ConfigMapWriteSession = {
+      disposed: false,
+      configMapName: getUserSettingsConfigMapName(userUid),
+      pending: new Map(),
+    };
+    sessionRef.current = session;
+    store.setUpdateKey(createConfigMapWriter(store, session, () => cfDataRef.current));
+    return () => {
+      session.disposed = true;
+      session.pending.forEach((write) =>
+        [...write.inFlightWaiters, ...write.queuedWaiters].forEach(({ resolve }) => resolve()),
+      );
+      session.pending.clear();
+      if (sessionRef.current === session) {
+        sessionRef.current = null;
       }
-    });
-  }, [enabled, isLocalStorage, store]);
+    };
+  }, [enabled, isLocalStorage, userUid, store]);
 
   // Mirror the watched ConfigMap into the store and handle creation / fallback.
   useEffect(() => {
@@ -394,11 +665,16 @@ const useConfigMapBackend = (
         })();
       }
     } else if (cfData && cfLoaded) {
-      store.setSnapshot({
-        data: cfData.data ?? {},
-        loaded: true,
-        isLocalStorage: false,
-      });
+      // Set by the session effect above, which runs first.
+      const session = sessionRef.current;
+      if (!session || !isSessionConfigMap(cfData, session)) {
+        return;
+      }
+      const data = mergeWatchedConfigMap(session, cfData);
+      if (data) {
+        mirroredUserUidRef.current = userUid;
+        store.setSnapshot({ data, loaded: true, isLocalStorage: false });
+      }
     }
   }, [
     enabled,
