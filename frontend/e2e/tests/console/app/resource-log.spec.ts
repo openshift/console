@@ -1,4 +1,5 @@
 import { test, expect } from '../../../fixtures';
+import type KubernetesClient from '../../../clients/kubernetes-client';
 import { DetailsPage } from '../../../pages/details-page';
 import { ListPage } from '../../../pages/list-page';
 import { LogsPage } from '../../../pages/logs-page';
@@ -55,7 +56,46 @@ const wrapPodSpec = {
   },
 };
 
+const SHOW_FULL_LOG_PREFERENCE = 'console.show.full.log';
+const KUBEADMIN_USER_SETTINGS_URL =
+  '**/api/v1/namespaces/openshift-console-user-settings/configmaps/user-settings-kubeadmin';
+
+// Retried: the replace fails on a conflict if another write lands between its read and update.
+const resetShowFullLogPreference = (k8sClient: KubernetesClient): Promise<void> =>
+  expect(() => k8sClient.clearUserSettings('kubeadmin', [SHOW_FULL_LOG_PREFERENCE])).toPass({
+    timeout: 30_000,
+  });
+
+// Show full log persists per user across runs and retries.
 test.describe('Pod log viewer', { tag: ['@admin'] }, () => {
+  let fullLogWritesBlocked = false;
+  let fullLogWrites: Promise<unknown>[] = [];
+
+  test.beforeEach(async ({ page, k8sClient }) => {
+    fullLogWritesBlocked = false;
+    fullLogWrites = [];
+    await resetShowFullLogPreference(k8sClient);
+    // Lets teardown order the reset after the page's own writes of the preference.
+    await page.route(KUBEADMIN_USER_SETTINGS_URL, async (route) => {
+      const request = route.request();
+      if (request.method() !== 'PATCH' || !request.postData()?.includes(SHOW_FULL_LOG_PREFERENCE)) {
+        await route.fallback();
+      } else if (fullLogWritesBlocked) {
+        await route.abort();
+      } else {
+        fullLogWrites.push(request.response().catch(() => null));
+        await route.continue();
+      }
+    });
+  });
+
+  test.afterEach(async ({ k8sClient }) => {
+    // No write of the preference may land after the reset.
+    fullLogWritesBlocked = true;
+    await Promise.all(fullLogWrites);
+    await resetShowFullLogPreference(k8sClient);
+  });
+
   // The kube-apiserver pods run in the management cluster on hosted
   // topologies, so this test has no cluster to read logs from there.
   test('verifies default log buffer and full log', { tag: ['@standalone'] }, async ({ page }) => {
@@ -92,7 +132,10 @@ test.describe('Pod log viewer', { tag: ['@admin'] }, () => {
       await expect.poll(readLineCount, { timeout: 30_000 }).toBeGreaterThan(1001);
     });
   });
+});
 
+// Kept apart so the preference hooks above do not apply to these tests.
+test.describe('Pod log viewer', { tag: ['@admin'] }, () => {
   test('supports whitespace retention and log search', async ({ page, k8sClient, cleanup }) => {
     const logsPage = new LogsPage(page);
     const ns = `test-log-${Date.now()}`;
