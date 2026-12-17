@@ -30,38 +30,14 @@ function groupVersionKindToEnums(gvkObjArray: [GroupVersionKind]) {
 }
 
 /**
- * Append enums to APIVersion or create the object if it doesn't exist
+ * Return a copy of the property schema whose enum also holds the given values, each value once.
+ * This builds new objects instead of pushing into the existing enum, so converting the same
+ * definitions again (each YAML editor mount does) doesn't add the values again.
  */
-function createOrAppendAPIVersion(openAPI, apiVersionEnum: string[]) {
-  if (openAPI.apiVersion) {
-    if (openAPI.apiVersion.enum) {
-      openAPI.apiVersion.enum.push(...apiVersionEnum);
-    } else {
-      openAPI.apiVersion.enum = apiVersionEnum;
-    }
-  } else {
-    openAPI.apiVersion = {
-      enum: apiVersionEnum,
-    };
-  }
-}
-
-/**
- * Append enums to kind or create the object if it doesn't exist
- */
-function createOrAppendKind(openAPI, kindEnum: string[]) {
-  if (openAPI.kind) {
-    if (openAPI.kind.enum) {
-      openAPI.kind.enum.push(...kindEnum);
-    } else {
-      openAPI.kind.enum = kindEnum;
-    }
-  } else {
-    openAPI.kind = {
-      enum: kindEnum,
-    };
-  }
-}
+const withEnumValues = (property, values: string[]) => ({
+  ...property,
+  enum: Array.from(new Set([...(property?.enum ?? []), ...values])),
+});
 
 /**
  * Converts the openAPI kubernetes specification for group, version, kind to JSON Schema
@@ -78,8 +54,14 @@ function convertGroupVersionKindToJSONSchema(openAPI) {
       // If this object has x-kubernetes-group-version-kind then add their values into correct places in JSON Schema
       if (groupVersionKind && openAPIDefinition.properties) {
         const gvkEnums = groupVersionKindToEnums(groupVersionKind);
-        createOrAppendAPIVersion(openAPIDefinition.properties, gvkEnums.versionEnum);
-        createOrAppendKind(openAPIDefinition.properties, gvkEnums.kindEnum);
+        openAPIDefinition.properties.apiVersion = withEnumValues(
+          openAPIDefinition.properties.apiVersion,
+          gvkEnums.versionEnum,
+        );
+        openAPIDefinition.properties.kind = withEnumValues(
+          openAPIDefinition.properties.kind,
+          gvkEnums.kindEnum,
+        );
       }
     }
   }
