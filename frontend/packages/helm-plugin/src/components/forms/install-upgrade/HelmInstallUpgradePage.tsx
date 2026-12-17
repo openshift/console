@@ -70,6 +70,15 @@ const HelmInstallUpgradePage: FC = () => {
   const helmAction: HelmActionType = initialChartURL
     ? HelmActionType.Create
     : HelmActionType.Upgrade;
+  const handleVersionChange = useCallback((chart: HelmChart) => {
+    setChartName(chart?.metadata.name ?? '');
+    setChartVersion(chart?.metadata.version ?? '');
+    setAppVersion(chart?.metadata.appVersion ?? '');
+    setChartReadme(getChartReadme(chart));
+    setChartHasValues(!!getChartValuesYAML(chart));
+    setChartData(chart);
+    setChartError(null);
+  }, []);
 
   const config = useMemo<HelmActionConfigType>(
     () =>
@@ -109,8 +118,8 @@ const HelmInstallUpgradePage: FC = () => {
       setInitialYamlData(valuesYAML);
       setInitialFormData(valuesJSON);
       setInitialFormSchema(valuesSchema);
-      setChartName(chart?.metadata.name);
-      setChartVersion(chart?.metadata.version);
+      setChartName(chart?.metadata.name ?? '');
+      setChartVersion(chart?.metadata.version ?? '');
       setAppVersion(chart?.metadata.appVersion);
       setChartReadme(getChartReadme(chart));
       setChartHasValues(!!valuesYAML);
@@ -131,7 +140,9 @@ const HelmInstallUpgradePage: FC = () => {
     releaseName: initialReleaseName || helmChartName || '',
     chartURL: initialChartURL,
     chartIndexEntry: indexEntry,
-    chartName,
+    // Fall back to the catalog query param so the version dropdown can resolve
+    // index entries even if the initial chart fetch fails (e.g. bad OCI tag).
+    chartName: chartName || helmChartName || '',
     chartRepoName: helmChartRepoName || '',
     appVersion,
     chartVersion,
@@ -265,7 +276,7 @@ const HelmInstallUpgradePage: FC = () => {
             chartHasValues={chartHasValues}
             chartMetaDescription={chartMetaDescription}
             helmActionConfig={config}
-            onVersionChange={setChartData}
+            onVersionChange={handleVersionChange}
             chartError={chartError}
             namespace={namespace}
             chartIndexEntry={indexEntry}
