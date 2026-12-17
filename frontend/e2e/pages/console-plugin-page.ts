@@ -69,16 +69,16 @@ export class ConsolePluginPage extends BasePage {
     await this.goTo(`/dynamic-route-${id}`, timeout);
   }
 
-  async navigateToTestUtilities(): Promise<void> {
-    await this.goTo('/test-utility-consumer');
+  async navigateToTestUtilities(timeout?: number): Promise<void> {
+    await this.goTo('/test-utility-consumer', timeout);
   }
 
   async navigateToDemoListPage(timeout?: number): Promise<void> {
     await this.goTo('/demo-list-page', timeout);
   }
 
-  async navigateToK8sApi(): Promise<void> {
-    await this.goTo('/test-k8sapi');
+  async navigateToK8sApi(timeout?: number): Promise<void> {
+    await this.goTo('/test-k8sapi', timeout);
   }
 
   async navigateToProjects(): Promise<void> {

@@ -215,10 +215,19 @@ interface ManifestResource {
     });
 
     test('verifies Test Utilities nav item', async ({ page }) => {
+      // Cover the full first navigation, retry window and assertions.
+      test.setTimeout(240_000);
+      const heading = page.getByRole('heading', { name: 'Utilities from Dynamic Plugin SDK' });
       await consolePluginPage.navigateToTestUtilities();
-      await expect(
-        page.getByRole('heading', { name: 'Utilities from Dynamic Plugin SDK' }),
-      ).toBeVisible();
+      // Plugin routes register asynchronously after the console boots.
+      let renavigate = false;
+      await expect(async () => {
+        if (renavigate) {
+          await consolePluginPage.navigateToTestUtilities(20_000);
+        }
+        renavigate = true;
+        await expect(heading).toBeVisible();
+      }).toPass({ timeout: 60_000, intervals: [5_000] });
       await expect(page.getByText('Utility: consoleFetchJSON')).toBeVisible();
       await expect(page.getByText('Utility: useToast')).toBeVisible();
     });
@@ -260,11 +269,20 @@ interface ManifestResource {
     });
 
     test('verifies K8s API nav item', async ({ page }) => {
+      // Cover the full first navigation, retry window and assertions.
+      test.setTimeout(240_000);
       const apiIDs = ['k8sCreate', 'k8sGet', 'k8sPatch', 'k8sUpdate', 'k8sList', 'k8sDelete'];
+      const heading = page.getByRole('heading', { name: 'K8s API from Dynamic Plugin SDK' });
       await consolePluginPage.navigateToK8sApi();
-      await expect(
-        page.getByRole('heading', { name: 'K8s API from Dynamic Plugin SDK' }),
-      ).toBeVisible();
+      // Plugin routes register asynchronously after the console boots.
+      let renavigate = false;
+      await expect(async () => {
+        if (renavigate) {
+          await consolePluginPage.navigateToK8sApi(20_000);
+        }
+        renavigate = true;
+        await expect(heading).toBeVisible();
+      }).toPass({ timeout: 60_000, intervals: [5_000] });
       for (const apiID of apiIDs) {
         await test.step(`K8s API: ${apiID}`, async () => {
           await expect(page.getByRole('button', { name: apiID, exact: true })).toBeVisible();
