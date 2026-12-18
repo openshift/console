@@ -155,3 +155,9 @@ These files are the single source of truth for architecture, coding standards, a
 ## Playwright E2E tests
 
 E2E tests use Playwright. Tests live under `frontend/e2e/tests/` and are configured via `frontend/playwright.config.ts`. Use `/debug-test` to fix failing tests.
+
+## ChaiBot Instructions
+
+This section is chaibot specific. 
+
+- [JIRA-RULES.md](JIRA-RULES.md) - describes set of required fields that need to be contained in the jira bugs(definition-of-ready), in order for the ChaiBot to assign and start to work on the bug.
