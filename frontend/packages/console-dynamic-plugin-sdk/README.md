@@ -139,6 +139,12 @@ The following shared modules are provided by Console, without plugins providing 
 - `redux`
 - `redux-thunk`
 
+The following shared modules are provided by Console, with plugins providing their own fallback
+version to remain compatible with Console versions that do not provide them:
+
+- `react-dom`
+- `react/jsx-runtime`
+
 Any shared modules provided by Console without plugin provided fallback are listed as `dependencies`
 in the `package.json` manifest of `@openshift-console/dynamic-plugin-sdk` package.
 
@@ -167,6 +173,9 @@ This section documents notable changes in Console provided shared modules and ot
 
 #### Console 4.19.x
 
+- Added `react-dom` and `react/jsx-runtime` shared modules. Plugins provide their own fallback
+  version of these modules, so they remain compatible with Console versions that do not provide
+  them as shared modules.
 - Removed PatternFly 4.x shared modules. Console now uses PatternFly 6.x and provides PatternFly 5.x
   styles for compatibility with existing plugins.
 - Added `@patternfly/react-topology` shared module. This allows plugins to use PatternFly's topology
