@@ -1,0 +1,17 @@
+// Keep the header the same height with a single drawer as with tabs (71px), which, with the panel's
+// top margin, lines it up with the masthead
+.co-app-drawer__head {
+  align-content: center;
+  min-height: 4.4375rem;
+}
+
+// Scroll the panel content below the header, so the title or tabs and the close button stay visible
+.co-app-drawer__body {
+  min-height: 0;
+  overflow: auto;
+}
+
+// Give full-height panels, such as chats, a definite height to fill
+.co-app-drawer__panel {
+  height: 100%;
+}

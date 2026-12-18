@@ -258,6 +258,30 @@
     }
   },
   {
+    "type": "console.app/drawer",
+    "properties": {
+      "id": "console-demo-plugin-drawer",
+      "label": "%plugin__console-demo-plugin~Panel 1%",
+      "panel": { "$codeRef": "appDrawerPanel.DemoAppDrawerPanel" }
+    }
+  },
+  {
+    "type": "console.app/drawer",
+    "properties": {
+      "id": "console-demo-plugin-second-drawer",
+      "label": "%plugin__console-demo-plugin~Panel 2%",
+      "panel": { "$codeRef": "appDrawerPanel.DemoSecondAppDrawerPanel" }
+    }
+  },
+  {
+    "type": "console.app/drawer",
+    "properties": {
+      "id": "console-demo-plugin-third-drawer",
+      "label": "%plugin__console-demo-plugin~Panel 3%",
+      "panel": { "$codeRef": "appDrawerPanel.DemoThirdAppDrawerPanel" }
+    }
+  },
+  {
     "type": "console.navigation/href",
     "properties": {
       "id": "admin-test-utility-consumer",

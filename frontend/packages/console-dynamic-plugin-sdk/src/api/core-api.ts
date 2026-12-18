@@ -31,6 +31,7 @@ import {
   UseActivePerspective,
   UseActiveNamespace,
   UseAnnotationsModal,
+  UseAppDrawer,
   UseDeleteModal,
   UseLabelsModal,
   UseListPageFilter,
@@ -1085,6 +1086,25 @@ export const useUserSettings: UseUserPreference =
  */
 export const useQuickStartContext: UseQuickStartContext =
   require('@console/shared/src/hooks/useQuickStartContext').useQuickStartContext;
+
+/**
+ * Hook that controls an app-level Drawer contributed via the `console.app/drawer` extension.
+ * Lets a plugin open, close, or toggle its side panel.
+ * When more than one drawer is open, the drawers are shown as tabs. `isOpen` is `true` for any open
+ * drawer, while `isActive` is `true` only for the drawer whose tab is shown. `toggle` closes the
+ * drawer if it is active, otherwise it opens or shows it.
+ * @param id The `id` of the `console.app/drawer` extension to control.
+ * @returns The `isOpen` and `isActive` states and the `open`, `close`, and `toggle` callbacks.
+ * @example
+ * ```tsx
+ * const LightspeedToggle = () => {
+ *    const { isActive, toggle } = useAppDrawer('lightspeed');
+ *    return <button onClick={toggle}>{isActive ? 'Close' : 'Open'}</button>;
+ * };
+ * ```
+ */
+export const useAppDrawer: UseAppDrawer =
+  require('@console/shared/src/hooks/useAppDrawer').useAppDrawer;
 
 /**
  * Hook that provides the currently active perspective and a callback for setting the active perspective
