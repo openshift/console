@@ -37,6 +37,8 @@ const initSharedScope = () => {
   );
   addModule('@patternfly/react-topology', async () => () => require('@patternfly/react-topology'));
   addModule('react', async () => () => require('react'));
+  addModule('react-dom', async () => () => require('react-dom'));
+  addModule('react/jsx-runtime', async () => () => require('react/jsx-runtime'));
   addModule('react-i18next', async () => () => require('react-i18next'));
   addModule('react-redux', async () => () => require('react-redux'));
   addModule('react-router', async () => () => require('react-router'));
