@@ -18,6 +18,8 @@ import { Helmet, HelmetProvider } from 'react-helmet-async';
 import { useTranslation } from 'react-i18next';
 import { Provider } from 'react-redux';
 import { BrowserRouter, useParams, useLocation, Routes, Route } from 'react-router';
+import { AppDrawerHost } from '@console/app/src/components/app-drawer/AppDrawerHost';
+import { AppDrawerProvider } from '@console/app/src/components/app-drawer/AppDrawerProvider';
 import {
   ContextProviderExtensionWrapper,
   DetectContext,
@@ -294,12 +296,16 @@ const App: FC = () => {
   return (
     <DetectContext>
       <CaptureTelemetry />
-      <ModalProvider>
-        <OverlayProvider>
-          <SyncModalLaunchers />
-          <ContextProviderExtensionWrapper>{content}</ContextProviderExtensionWrapper>
-        </OverlayProvider>
-      </ModalProvider>
+      <AppDrawerProvider>
+        <ModalProvider>
+          <OverlayProvider>
+            <SyncModalLaunchers />
+            <ContextProviderExtensionWrapper>
+              <AppDrawerHost>{content}</AppDrawerHost>
+            </ContextProviderExtensionWrapper>
+          </OverlayProvider>
+        </ModalProvider>
+      </AppDrawerProvider>
     </DetectContext>
   );
 };

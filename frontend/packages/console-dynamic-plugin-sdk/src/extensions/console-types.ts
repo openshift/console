@@ -1302,6 +1302,21 @@ export type UseUserPreference = <T>(
 
 export type UseQuickStartContext = () => QuickStartContextValues;
 
+export interface UseAppDrawerResult {
+  /** Closes the drawer. */
+  close: () => void;
+  /** Whether the drawer is open and shown, rather than in a background tab. */
+  isActive: boolean;
+  /** Whether the drawer is open, either shown or in a background tab. */
+  isOpen: boolean;
+  /** Opens the drawer, or shows it if it is open in a background tab. */
+  open: () => void;
+  /** Closes the drawer if it is shown, otherwise opens or shows it. */
+  toggle: () => void;
+}
+
+export type UseAppDrawer = (id: string) => UseAppDrawerResult;
+
 export type TaintEffect = '' | 'NoSchedule' | 'PreferNoSchedule' | 'NoExecute';
 
 export type Taint = {

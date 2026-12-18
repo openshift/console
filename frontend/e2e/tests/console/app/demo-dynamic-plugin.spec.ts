@@ -7,6 +7,7 @@ import { ConsolePluginPage } from '../../../pages/console-plugin-page';
 import { DetailsPage } from '../../../pages/details-page';
 import { ListPage } from '../../../pages/list-page';
 import { ModalPage } from '../../../pages/modal-page';
+import { Navigation } from '../../../pages/navigation';
 import { getEditorContent } from '../../../pages/base-page';
 
 const PLUGIN_NAME = 'console-demo-plugin';
@@ -221,6 +222,121 @@ interface ManifestResource {
       ).toBeVisible();
       await expect(page.getByText('Utility: consoleFetchJSON')).toBeVisible();
       await expect(page.getByText('Utility: useToast')).toBeVisible();
+    });
+
+    test('verifies app drawer extension and useAppDrawer hook', async ({ page }) => {
+      const heading = page.getByRole('heading', { name: 'Utilities from Dynamic Plugin SDK' });
+      const drawer = page.getByTestId('app-drawer');
+      const panel = page.getByTestId('demo-app-drawer-panel');
+      const drawerCloseButton = drawer.getByRole('button', { exact: true, name: 'Close' });
+      const toggleButtons = page.getByTestId('test-utility-app-drawer');
+      const openButton = toggleButtons.getByRole('button', { name: 'Open panel 1' });
+      const closeButton = toggleButtons.getByRole('button', { name: 'Close panel 1' });
+
+      await consolePluginPage.navigateToTestUtilities();
+      await expect(heading).toBeVisible();
+      await expect(drawer).toBeHidden();
+
+      await test.step('opens the drawer inline beside the page content', async () => {
+        await openButton.click();
+        await expect(drawer.getByRole('heading', { name: 'Panel 1' })).toBeVisible();
+        await expect(panel).toContainText('This side panel is contributed by the demo plugin.');
+        await expect(closeButton).toBeVisible();
+        await expect
+          .poll(async () => {
+            const headingBox = await heading.boundingBox();
+            const drawerBox = await drawer.boundingBox();
+            return headingBox && drawerBox ? headingBox.x + headingBox.width <= drawerBox.x : false;
+          })
+          .toBe(true);
+      });
+
+      await test.step('closes the drawer from the Console close button', async () => {
+        await drawerCloseButton.click();
+        await expect(drawer).toBeHidden();
+        await expect(openButton).toBeVisible();
+      });
+
+      await test.step('toggles the drawer with useAppDrawer', async () => {
+        await openButton.click();
+        await expect(drawer).toBeVisible();
+        await closeButton.click();
+        await expect(drawer).toBeHidden();
+      });
+
+      await test.step('keeps the drawer open across in-app navigation', async () => {
+        await openButton.click();
+        await expect(drawer).toBeVisible();
+        await new Navigation(page).clickNavLink('Demo Plugin', 'Test Consumer');
+        await expect(page).toHaveURL(/\/test-consumer/);
+        await expect(panel).toBeVisible();
+        await drawerCloseButton.click();
+        await expect(drawer).toBeHidden();
+      });
+    });
+
+    test('shows multiple open app drawers as tabs', async ({ page }) => {
+      const drawer = page.getByTestId('app-drawer');
+      const tabs = drawer.getByRole('tab');
+      const getTab = (name: string) => drawer.getByRole('tab', { name });
+      const firstPanel = page.getByTestId('demo-app-drawer-panel');
+      const secondPanel = page.getByTestId('demo-second-app-drawer-panel');
+      const thirdPanel = page.getByTestId('demo-third-app-drawer-panel');
+      const toggleButtons = page.getByTestId('test-utility-app-drawer');
+
+      await consolePluginPage.navigateToTestUtilities();
+      await toggleButtons.getByRole('button', { name: 'Open panel 1' }).click();
+      await expect(drawer.getByRole('heading', { name: 'Panel 1' })).toBeVisible();
+      await expect(tabs).toHaveCount(0);
+
+      await test.step('switches to tabs when a second drawer opens', async () => {
+        await toggleButtons.getByRole('button', { name: 'Open panel 2' }).click();
+        await expect(tabs).toHaveCount(2);
+        await expect(getTab('Panel 2')).toHaveAttribute('aria-selected', 'true');
+        await expect(secondPanel).toBeVisible();
+        await expect(firstPanel).toBeHidden();
+      });
+
+      await test.step('adds and selects a tab for each drawer that opens', async () => {
+        await toggleButtons.getByRole('button', { name: 'Open panel 3' }).click();
+        await expect(tabs).toHaveCount(3);
+        await expect(getTab('Panel 3')).toHaveAttribute('aria-selected', 'true');
+        await expect(thirdPanel).toBeVisible();
+        await expect(secondPanel).toBeHidden();
+      });
+
+      await test.step('shows a drawer in a background tab when toggled', async () => {
+        await toggleButtons.getByRole('button', { name: 'Open panel 2' }).click();
+        await expect(tabs).toHaveCount(3);
+        await expect(getTab('Panel 2')).toHaveAttribute('aria-selected', 'true');
+        await expect(secondPanel).toBeVisible();
+        await expect(toggleButtons.getByRole('button', { name: 'Close panel 2' })).toBeVisible();
+        await expect(toggleButtons.getByRole('button', { name: 'Open panel 3' })).toBeVisible();
+      });
+
+      await test.step('shows the panel of the selected tab', async () => {
+        await getTab('Panel 1').click();
+        await expect(firstPanel).toBeVisible();
+        await expect(thirdPanel).toBeHidden();
+      });
+
+      await test.step('selects the new first tab when the selected first tab closes', async () => {
+        const secondPanelElement = await secondPanel.elementHandle();
+        await drawer.getByRole('button', { name: 'Close Panel 1' }).click();
+        await expect(tabs).toHaveCount(2);
+        await expect(getTab('Panel 2')).toHaveAttribute('aria-selected', 'true');
+        await expect(secondPanel).toBeVisible();
+        // Closing the first tab must not remount the remaining panels
+        expect(await secondPanelElement.evaluate((element) => element.isConnected)).toBe(true);
+      });
+
+      await test.step('returns to a single drawer when only one remains', async () => {
+        await drawer.getByRole('button', { name: 'Close Panel 3' }).click();
+        await expect(tabs).toHaveCount(0);
+        await expect(drawer.getByRole('heading', { name: 'Panel 2' })).toBeVisible();
+        await drawer.getByRole('button', { exact: true, name: 'Close' }).click();
+        await expect(drawer).toBeHidden();
+      });
     });
 
     test('verifies List Page nav item', async ({ page }) => {

@@ -3,6 +3,7 @@ import {
   consoleFetchJSON,
   DocumentTitle,
   ListPageHeader,
+  useAppDrawer,
   useToast,
 } from '@openshift-console/dynamic-plugin-sdk';
 import { useTranslation } from 'react-i18next';
@@ -12,9 +13,26 @@ import {
   Card,
   CardBody,
   CardTitle,
+  Flex,
   Gallery,
   PageSection,
 } from '@patternfly/react-core';
+import {
+  DEMO_APP_DRAWER_ID,
+  DEMO_SECOND_APP_DRAWER_ID,
+  DEMO_THIRD_APP_DRAWER_ID,
+} from './AppDrawerPanel';
+
+interface AppDrawerToggleProps {
+  closeLabel: string;
+  id: string;
+  openLabel: string;
+}
+
+const AppDrawerToggle: React.FC<AppDrawerToggleProps> = ({ closeLabel, id, openLabel }) => {
+  const { isActive, toggle } = useAppDrawer(id);
+  return <Button onClick={toggle}>{isActive ? closeLabel : openLabel}</Button>;
+};
 
 const UtilityConsumer: React.FC = () => {
   const { t } = useTranslation('plugin__console-demo-plugin');
@@ -57,6 +75,28 @@ const UtilityConsumer: React.FC = () => {
               <Button onClick={dismissToasts} variant="link">
                 {t('Dismiss Toasts')}
               </Button>
+            </CardBody>
+          </Card>
+          <Card>
+            <CardTitle data-test="test-utility-card">{t('Utility: useAppDrawer')}</CardTitle>
+            <CardBody data-test="test-utility-app-drawer">
+              <Flex>
+                <AppDrawerToggle
+                  closeLabel={t('Close panel 1')}
+                  id={DEMO_APP_DRAWER_ID}
+                  openLabel={t('Open panel 1')}
+                />
+                <AppDrawerToggle
+                  closeLabel={t('Close panel 2')}
+                  id={DEMO_SECOND_APP_DRAWER_ID}
+                  openLabel={t('Open panel 2')}
+                />
+                <AppDrawerToggle
+                  closeLabel={t('Close panel 3')}
+                  id={DEMO_THIRD_APP_DRAWER_ID}
+                  openLabel={t('Open panel 3')}
+                />
+              </Flex>
             </CardBody>
           </Card>
         </Gallery>
