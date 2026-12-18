@@ -111,7 +111,7 @@ export const CatalogController: FC<CatalogControllerProps> = ({
     });
     const crumbs = [
       {
-        name: t('Software Catalog'),
+        name: t('Software catalog'),
         path: `${pathname}?${params.toString()}`,
       },
     ];

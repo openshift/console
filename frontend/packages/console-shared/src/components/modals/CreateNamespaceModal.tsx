@@ -59,7 +59,11 @@ export const CreateNamespaceModal: OverlayComponent<CreateProjectModalProps> = (
   };
 
   const catchError = (error) => {
-    const err = error.message || t('An error occurred. Please try again.');
+    const err =
+      error.message ||
+      t(
+        'An error occurred. Try again. If the problem continues, check your permissions and network connection, or contact your cluster administrator.',
+      );
     setInProgress(false);
     setErrorMessage(err);
     return Promise.reject(err);

@@ -24,7 +24,7 @@ const HelmReleaseHistoryKebab: FC<HelmReleaseHistoryKebabProps> = ({ obj }) => {
   const { t } = useTranslation('helm-plugin');
   const message = (
     <Trans t={t} ns="helm-plugin">
-      Are you sure you want to rollback <strong>{{ releaseName: obj.name }}</strong> to{' '}
+      Are you sure you want to roll back <strong>{{ releaseName: obj.name }}</strong> to{' '}
       <strong>Revision {{ revision: obj.version }}</strong>?
     </Trans>
   );
@@ -36,9 +36,9 @@ const HelmReleaseHistoryKebab: FC<HelmReleaseHistoryKebabProps> = ({ obj }) => {
   const revision = obj.version;
 
   const openRollbackConfirm = useWarningModal({
-    title: t('Rollback'),
+    title: t('Roll back'),
     children: message,
-    confirmButtonLabel: t('Rollback'),
+    confirmButtonLabel: t('Roll back'),
     cancelButtonLabel: t('Cancel'),
     onConfirm: () => coFetchJSON.patch('/api/helm/release', payload),
     ouiaId: 'HelmRollbackConfirmation',
@@ -49,7 +49,7 @@ const HelmReleaseHistoryKebab: FC<HelmReleaseHistoryKebabProps> = ({ obj }) => {
       actions={[
         {
           id: 'helm-rollback-modal-action',
-          label: t('Rollback to revision {{revision}}', { revision }),
+          label: t('Roll back to Revision {{revision}}', { revision }),
           cta: () => openRollbackConfirm(),
         },
       ]}

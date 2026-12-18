@@ -161,7 +161,7 @@ export const SyncedEditorField: FC<SyncedEditorFieldProps> = ({
         data-test="synced-editor-field"
       >
         <RadioGroupField
-          label={t('Configure via:')}
+          label={t('Configure with:')}
           name={name}
           options={[
             {
