@@ -182,6 +182,7 @@ const VirtualizedTable: VirtualizedTableFC = ({
     link.href = csvURL;
     link.download = `openshift.csv`;
     link.click();
+    setTimeout(() => URL.revokeObjectURL(csvURL), 0);
   };
 
   return (
