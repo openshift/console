@@ -4,7 +4,6 @@ import { CodeEditorControl } from '@patternfly/react-code-editor';
 import { ActionGroup, Alert, Button } from '@patternfly/react-core';
 import { RhUiDownloadIcon, RhUiCompressIcon, RhUiExpandIcon } from '@patternfly/react-icons';
 import { css } from '@patternfly/react-styles';
-import { safeLoad, safeLoadAll, safeDump } from 'js-yaml';
 import * as _ from 'lodash';
 import type { editor } from 'monaco-editor/esm/vs/editor/editor.api';
 import { Trans, useTranslation } from 'react-i18next';
@@ -41,6 +40,7 @@ import { useFullscreen } from '@console/shared/src/hooks/useFullscreen';
 import { useResourceConnectionHandler } from '@console/shared/src/hooks/useResourceConnectionHandler';
 import { useResourceSidebarSamples } from '@console/shared/src/hooks/useResourceSidebarSamples';
 import { useTelemetry } from '@console/shared/src/hooks/useTelemetry';
+import { safeJSToYAML, safeYAMLToJS, safeYAMLToJSAll } from '@console/shared/src/utils/yaml';
 import { ConsoleYAMLSampleModel } from '../models';
 import { getYAMLTemplates } from '../models/yaml-templates';
 import type {
@@ -75,9 +75,10 @@ const generateObjToLoad = (
   yaml: string,
   namespace = 'default',
 ) => {
-  const sampleObj: K8sResourceKind = safeLoad(
-    yaml || getYAMLTemplates(templateExtensions)?.[kind]?.[id],
-  ) as K8sResourceKind;
+  const sampleObj = safeYAMLToJS<K8sResourceKind>(
+    (yaml || getYAMLTemplates(templateExtensions)?.[kind]?.[id]) as string,
+    { swallowExceptions: false },
+  );
   if (_.has(sampleObj.metadata, 'namespace')) {
     sampleObj.metadata.namespace = namespace;
   }
@@ -319,12 +320,8 @@ const EditYAMLInner: FC<EditYAMLInnerProps> = (props) => {
         if (_.isString(obj)) {
           yaml = allowMultiple ? appendYAMLString(obj) : obj;
         } else {
-          try {
-            yaml = safeDump(obj, { lineWidth: -1 });
-            checkEditAccess(obj);
-          } catch (e) {
-            yaml = t('Error getting YAML: {{e}}', { e });
-          }
+          yaml = safeJSToYAML(obj, { fallback: t('Error getting YAML'), lineWidth: -1 });
+          checkEditAccess(obj);
         }
       }
 
@@ -336,7 +333,7 @@ const EditYAMLInner: FC<EditYAMLInnerProps> = (props) => {
   const getResourceKindfromYAML = useCallback(
     (yaml) => {
       try {
-        const obj = safeLoad(yaml) as Record<string, any>;
+        const obj = safeYAMLToJS<Record<string, any>>(yaml, { swallowExceptions: false });
         return getModel(obj)?.kind;
       } catch (e) {
         return 'unknown';
@@ -378,7 +375,7 @@ const EditYAMLInner: FC<EditYAMLInnerProps> = (props) => {
       return false;
     }
     try {
-      safeLoad(str) as Record<string, any>;
+      safeYAMLToJS(str, { swallowExceptions: false });
       return true;
     } catch {
       return false;
@@ -596,7 +593,10 @@ const EditYAMLInner: FC<EditYAMLInnerProps> = (props) => {
     }
 
     try {
-      obj = safeLoad(editorMounted && getEditor()?.getValue()) as Record<string, any>;
+      obj = safeYAMLToJS<Record<string, any>>(
+        (editorMounted && getEditor()?.getValue()) as string,
+        { swallowExceptions: false },
+      );
     } catch (e) {
       handleError(t('Error parsing YAML: {{e}}', { e }));
       return;
@@ -677,7 +677,9 @@ const EditYAMLInner: FC<EditYAMLInnerProps> = (props) => {
     let hasErrors = false;
 
     try {
-      objs = safeLoadAll(editorMounted && getEditor()?.getValue()).filter((obj) => obj);
+      objs = safeYAMLToJSAll((editorMounted && getEditor()?.getValue()) as string, {
+        swallowExceptions: false,
+      }).filter((obj) => obj);
     } catch (e) {
       handleError(t('Error parsing YAML: {{e}}', { e }));
       return;

@@ -115,7 +115,7 @@ const Subscribe: FC<SubscribeProps> = ({ source, target = { metadata: { name: ''
         },
       },
     },
-    yamlData: safeJSToYAML(yamlData, '', { skipInvalid: true }),
+    yamlData: safeJSToYAML(yamlData, { skipInvalid: true }),
   };
 
   const handleSubmit = (values: FormikValues, action: FormikHelpers<FormikValues>) =>

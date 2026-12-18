@@ -67,7 +67,7 @@ const EditDeploymentForm: FC<
     convertDeploymentToEditForm(yamlDeployment);
 
   const sanitizeToYaml = () =>
-    safeJSToYAML(convertEditFormToDeployment(formData, resource), 'yamlData', {
+    safeJSToYAML(convertEditFormToDeployment(formData, resource), {
       skipInvalid: true,
     });
 
@@ -78,7 +78,7 @@ const EditDeploymentForm: FC<
       setFieldValue('formData', convertDeploymentToEditForm(resource));
     }
     setFieldValue('formData.resourceVersion', resource.metadata.resourceVersion);
-    setFieldValue('yamlData', safeJSToYAML(resource, 'yamlData', { skipInvalid: true }));
+    setFieldValue('yamlData', safeJSToYAML(resource, { skipInvalid: true }));
     setFieldValue('formReloadCount', formReloadCount + 1);
   }, [setStatus, setErrors, editorType, setFieldValue, resource, formReloadCount]);
 

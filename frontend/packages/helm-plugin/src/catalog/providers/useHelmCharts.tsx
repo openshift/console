@@ -1,6 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { AlertVariant } from '@patternfly/react-core';
-import { safeLoad } from 'js-yaml';
 import { useTranslation } from 'react-i18next';
 import type { ExtensionHook, CatalogItem, WatchK8sResults } from '@console/dynamic-plugin-sdk';
 import { useK8sWatchResources } from '@console/internal/components/utils/k8s-watch-hook';
@@ -9,6 +8,7 @@ import { referenceForModel } from '@console/internal/module/k8s';
 import { useToast } from '@console/shared/src/components/toast/useToast';
 import type { APIError } from '@console/shared/src/types/resource';
 import { coFetch } from '@console/shared/src/utils/console-fetch';
+import { safeYAMLToJS } from '@console/shared/src/utils/yaml';
 import { HelmChartRepositoryModel, ProjectHelmChartRepositoryModel } from '../../models/helm';
 import type { HelmChartEntries } from '../../types/helm-types';
 import { normalizeHelmCharts } from '../utils/catalog-utils';
@@ -55,10 +55,10 @@ const useHelmCharts: ExtensionHook<CatalogItem[]> = ({
       .then(async (res) => {
         if (mounted) {
           const yaml = await res.text();
-          const json = safeLoad(yaml) as {
+          const json = safeYAMLToJS<{
             entries: HelmChartEntries;
             annotations?: Record<string, string>;
-          };
+          }>(yaml, { swallowExceptions: false });
           setHelmCharts(json.entries);
           const warningData = json.annotations?.['console-warning'];
           const sessionKey = 'helm-repo-warning-shown';

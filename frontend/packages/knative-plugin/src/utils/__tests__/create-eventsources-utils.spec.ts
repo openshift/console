@@ -1,8 +1,8 @@
-import { safeDump } from 'js-yaml';
 import * as _ from 'lodash';
 import * as rbacModule from '@console/dynamic-plugin-sdk/src/app/components/utils/rbac';
 import type { K8sKind, K8sResourceKind } from '@console/internal/module/k8s';
 import * as k8sModelsModule from '@console/internal/module/k8s/k8s-models';
+import { safeJSToYAML } from '@console/shared/src/utils/yaml';
 import { CREATE_APPLICATION_KEY, UNASSIGNED_KEY } from '@console/topology/src/const';
 import type { EventSourceFormData } from '../../components/add/import-types';
 import { EventSources } from '../../components/add/import-types';
@@ -55,7 +55,7 @@ describe('Create knative Utils', () => {
     const defaultEventingData = getDefaultEventingData(EVENT_SOURCE_CAMEL_KIND);
     const mockData = {
       ...defaultEventingData,
-      yamlData: safeDump(getEventSourcesDepResource(defaultEventingData.formData)),
+      yamlData: safeJSToYAML(getEventSourcesDepResource(defaultEventingData.formData)),
     };
     const knEventingResource: K8sResourceKind = loadYamlData(mockData);
     expect(knEventingResource.kind).toBe(EVENT_SOURCE_CAMEL_KIND);
@@ -69,7 +69,7 @@ describe('Create knative Utils', () => {
     defaultEventingData.formData.project.name = '';
     const mockData = {
       ...getDefaultEventingData(EVENT_SOURCE_CAMEL_KIND),
-      yamlData: safeDump(getEventSourcesDepResource(defaultEventingData.formData)),
+      yamlData: safeJSToYAML(getEventSourcesDepResource(defaultEventingData.formData)),
     };
     const knEventingResource: K8sResourceKind = loadYamlData(mockData);
     expect(knEventingResource.kind).toBe(EVENT_SOURCE_CAMEL_KIND);

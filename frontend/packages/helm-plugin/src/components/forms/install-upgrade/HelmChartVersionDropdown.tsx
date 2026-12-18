@@ -4,7 +4,6 @@ import { GridItem } from '@patternfly/react-core';
 import { RhUiInformationFillIcon } from '@patternfly/react-icons';
 import type { FormikValues } from 'formik';
 import { useFormikContext } from 'formik';
-import { safeDump, safeLoad } from 'js-yaml';
 import * as _ from 'lodash';
 import { Trans, useTranslation } from 'react-i18next';
 import type { WatchK8sResource } from '@console/dynamic-plugin-sdk';
@@ -16,6 +15,7 @@ import { DropdownField } from '@console/shared/src/components/formik-fields/Drop
 import { EditorType } from '@console/shared/src/components/synced-editor/editor-toggle';
 import { useWarningModal } from '@console/shared/src/hooks/useWarningModal';
 import { coFetchJSON, coFetch } from '@console/shared/src/utils/console-fetch';
+import { safeJSToYAML, safeYAMLToJS } from '@console/shared/src/utils/yaml';
 import { HelmChartRepositoryModel } from '../../../models/helm';
 import type { HelmChartMetaData, HelmChart, HelmChartEntries } from '../../../types/helm-types';
 import { HelmActionType } from '../../../types/helm-types';
@@ -122,7 +122,7 @@ const HelmChartVersionDropdown: FC<HelmChartVersionDropdownProps> = ({
       try {
         const response = await coFetch(`/api/helm/charts/index.yaml?namespace=${namespace}`);
         const yaml = await response.text();
-        json = safeLoad(yaml) as { entries: HelmChartEntries };
+        json = safeYAMLToJS<{ entries: HelmChartEntries }>(yaml, { swallowExceptions: false });
       } catch {
         if (ignore) return;
       }
@@ -186,27 +186,14 @@ const HelmChartVersionDropdown: FC<HelmChartVersionDropdownProps> = ({
           formData,
           editorType as EditorType,
         );
-        try {
-          const mergedYaml = safeDump(mergedValues);
-          setFieldValue('editorType', nextEditorType);
-          setFieldValue('formSchema', valuesSchema);
-          setFieldValue('yamlData', mergedYaml);
-          setFieldValue('formData', mergedValues);
-          setFieldValue('chartReadme', chartReadme);
-          setInitialYamlData(mergedYaml);
-          setInitialFormData(mergedValues);
-        } catch (err) {
-          console.error('Failed to serialize merged values:', err);
-          // Fall back to using the merged values object without YAML serialization
-          setFieldValue('editorType', nextEditorType);
-          setFieldValue('formSchema', valuesSchema);
-          // Keep yamlData in sync as best we can - use empty or preserve previous
-          setFieldValue('yamlData', '');
-          setInitialYamlData('');
-          setFieldValue('formData', mergedValues);
-          setFieldValue('chartReadme', chartReadme);
-          setInitialFormData(mergedValues);
-        }
+        const mergedYaml = safeJSToYAML(mergedValues);
+        setFieldValue('editorType', nextEditorType);
+        setFieldValue('formSchema', valuesSchema);
+        setFieldValue('yamlData', mergedYaml);
+        setFieldValue('formData', mergedValues);
+        setFieldValue('chartReadme', chartReadme);
+        setInitialYamlData(mergedYaml);
+        setInitialFormData(mergedValues);
       })
       .catch((err) => {
         console.error(`Could not fetch helm chart with chart URL ${chartURL}:`, err);

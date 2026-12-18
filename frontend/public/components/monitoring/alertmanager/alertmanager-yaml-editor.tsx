@@ -1,12 +1,12 @@
 import type { FC } from 'react';
 import { useState, memo } from 'react';
 import { Alert, Content, ContentVariants, PageSection } from '@patternfly/react-core';
-import { safeLoad } from 'js-yaml';
 import * as _ from 'lodash';
 import { useTranslation } from 'react-i18next';
 import { NavBar } from '@console/internal/components/utils/horizontal-nav';
 import { DocumentTitle } from '@console/shared/src/components/document-title/DocumentTitle';
 import { PageHeading } from '@console/shared/src/components/heading/PageHeading';
+import { safeYAMLToJS } from '@console/shared/src/utils/yaml';
 import type { K8sResourceKind } from '../../../module/k8s';
 import { breadcrumbsForGlobalConfig } from '../../cluster-settings/global-config';
 import { AsyncComponent } from '../../utils/async';
@@ -35,7 +35,7 @@ const AlertmanagerYAMLEditor: FC<AlertmanagerYAMLEditorProps> = ({ obj: secret }
       return;
     }
     try {
-      safeLoad(yaml);
+      safeYAMLToJS(yaml, { swallowExceptions: false });
     } catch (e) {
       setErrorMsg(`Error parsing Alertmanager YAML: ${e}`);
       setSuccessMsg('');

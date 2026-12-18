@@ -55,7 +55,7 @@ const SubscribeForm: FC<Props> = ({
   const sanitizeToForm = (yamlbuild) => convertYamlToForm(yamlbuild, values).formData;
 
   const sanitizeToYaml = () =>
-    safeJSToYAML(convertFormToTriggerYaml(values), '', {
+    safeJSToYAML(convertFormToTriggerYaml(values), {
       skipInvalid: true,
     });
 

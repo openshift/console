@@ -1,8 +1,8 @@
 import { screen } from '@testing-library/react';
-import { safeDump } from 'js-yaml';
 import { useResolvedExtensions } from '@console/dynamic-plugin-sdk/src/api/useResolvedExtensions';
 import { useActiveNamespace } from '@console/shared/src/hooks/useActiveNamespace';
 import { renderWithProviders } from '@console/shared/src/test-utils/unit-test-utils';
+import { safeJSToYAML } from '@console/shared/src/utils/yaml';
 import { PodModel, ConfigMapModel } from '../../models';
 import { CreateYAMLInner } from '../create-yaml';
 import { AsyncComponent } from '../utils/async';
@@ -118,7 +118,7 @@ describe('CreateYAMLInner', () => {
   describe('Template Handling', () => {
     it('verifies the use of custom template to create sample object if given', async () => {
       const templateObj = { apiVersion: 'v1', kind: 'Pod', metadata: { name: 'cool-app' } };
-      const customTemplate = safeDump(templateObj);
+      const customTemplate = safeJSToYAML(templateObj);
 
       renderWithProviders(
         <CreateYAMLInner

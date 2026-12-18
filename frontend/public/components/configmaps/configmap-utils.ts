@@ -145,7 +145,7 @@ export const getConfigmapData = (values: FormikValues, existingConfigMap: Config
 };
 export const sanitizeToYaml = (formData: ConfigMapFormData, configMap?: ConfigMap): string => {
   const configmapObj = getConfigmapData({ formData }, configMap);
-  return safeJSToYAML(configmapObj, 'yamlData', {
+  return safeJSToYAML(configmapObj, {
     skipInvalid: true,
   });
 };
