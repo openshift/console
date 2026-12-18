@@ -36,7 +36,21 @@ type openShiftAuth struct {
 
 	oauthEndpointCache *asynccache.AsyncCache[*oidcDiscovery]
 	sessions           *sessions.CombinedSessionStore
-	refreshLock        sync.Map
+	guardAliases       map[string]*guardAlias
+	guardLock          sync.Mutex
+	nextGuardCleanup   time.Time
+}
+
+type openShiftRefreshLock struct {
+	sync.Mutex
+	loggedOut    bool
+	sessionToken string
+}
+
+type guardAlias struct {
+	guard     *openShiftRefreshLock
+	users     int
+	expiresAt time.Time
 }
 
 type oidcDiscovery struct {
@@ -186,30 +200,142 @@ func (o *openShiftAuth) DeleteSession(w http.ResponseWriter, r *http.Request) {
 	o.sessions.ClearRecoveryCookie(w, r)
 }
 
+// sessionGuard associates cookies from the same login with one lifecycle lock.
+func (o *openShiftAuth) sessionGuard(r *http.Request, refreshToken string) (*openShiftRefreshLock, func()) {
+	var keys []string
+	if token := o.sessions.GetCookieSessionToken(r); token != "" {
+		keys = append(keys, "session:"+token)
+	}
+	if token, _, ok := o.sessions.GetRecoveryCookie(r); ok {
+		keys = append(keys, "recovery:"+token)
+	}
+	if refreshToken == "" {
+		refreshToken = o.sessions.GetCookieRefreshToken(r)
+	}
+	if refreshToken != "" {
+		keys = append(keys, "refresh:"+refreshToken)
+	}
+	if len(keys) == 0 {
+		return nil, nil
+	}
+
+	o.guardLock.Lock()
+	defer o.guardLock.Unlock()
+	now := time.Now()
+	// Retire idle guards lazily when another credential-bearing request arrives.
+	if !now.Before(o.nextGuardCleanup) {
+		o.pruneSessionGuards(now)
+		o.nextGuardCleanup = now.Add(time.Minute)
+	}
+	var guard *openShiftRefreshLock
+	for _, key := range keys {
+		if alias := o.guardAliases[key]; alias != nil {
+			guard = alias.guard
+			break
+		}
+	}
+	if guard == nil {
+		guard = &openShiftRefreshLock{}
+	}
+	aliases := make([]*guardAlias, 0, len(keys))
+	for _, key := range keys {
+		alias := o.rememberAlias(key, guard, now)
+		alias.users++
+		aliases = append(aliases, alias)
+	}
+	return guard, func() {
+		o.guardLock.Lock()
+		defer o.guardLock.Unlock()
+		for _, alias := range aliases {
+			alias.users--
+		}
+	}
+}
+
+// pruneSessionGuards requires guardLock and retains guards used by queued requests.
+func (o *openShiftAuth) pruneSessionGuards(now time.Time) {
+	for key, alias := range o.guardAliases {
+		if alias.users == 0 && !now.Before(alias.expiresAt) {
+			delete(o.guardAliases, key)
+		}
+	}
+}
+
+// rememberAlias requires guardLock. SecureCookie accepts the entire last second of MaxAge.
+func (o *openShiftAuth) rememberAlias(key string, guard *openShiftRefreshLock, now time.Time) *guardAlias {
+	if o.guardAliases == nil {
+		o.guardAliases = make(map[string]*guardAlias)
+	}
+	alias := o.guardAliases[key]
+	if alias == nil || alias.guard != guard {
+		alias = &guardAlias{guard: guard}
+		o.guardAliases[key] = alias
+	}
+	if expiry := now.Truncate(time.Second).Add(o.sessions.CookieLifetime() + time.Second); expiry.After(alias.expiresAt) {
+		alias.expiresAt = expiry
+	}
+	return alias
+}
+
 func (o *openShiftAuth) logout(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	// Clear local state (session + recovery cookie) before any WriteHeader call.
-	// Set-Cookie headers must be added before WriteHeader, otherwise Go's
-	// ResponseWriter silently drops them.
-	o.sessions.DeleteSession(w, r)
+	refreshGuard, release := o.sessionGuard(r, "")
+	if refreshGuard != nil {
+		defer release()
+		refreshGuard.Lock()
+		defer refreshGuard.Unlock()
+	}
+
+	// Read credentials without creating or updating a session.
+	ls, err := o.sessions.GetSession(w, r)
+	if err == nil && ls == nil && refreshGuard != nil && refreshGuard.sessionToken != "" {
+		ls = o.sessions.GetSessionByToken(refreshGuard.sessionToken)
+	}
+	var token string
+	var expired bool
+	if err == nil {
+		if ls != nil {
+			token = ls.AccessToken()
+			expired = ls.IsExpired()
+		} else {
+			if accessToken, expiry, ok := o.sessions.GetRecoveryCookie(r); ok {
+				token = accessToken
+				expired = !time.Now().Before(expiry)
+			}
+		}
+	}
+
+	if err == nil && (token == "" || expired) {
+		err = fmt.Errorf("no usable access token is available")
+	}
+
+	// Clear local state before writing response headers, including error responses.
+	var trackedSession string
+	if refreshGuard != nil {
+		trackedSession = refreshGuard.sessionToken
+	}
+	cleanupErr := o.sessions.DeleteSessionWithToken(w, r, trackedSession)
+	if cleanupErr != nil {
+		klog.Errorf("failed to delete session on logout: %v", cleanupErr)
+	}
 	o.sessions.ClearRecoveryCookie(w, r)
+	if refreshGuard != nil {
+		refreshGuard.loggedOut = true
+	}
+
+	if err != nil {
+		klog.Errorf("error logging out: %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
 
 	k8sURL, err := url.Parse(o.issuerURL)
 	if err != nil {
 		klog.Errorf("failed to parse the URL to kube-apiserver: %v", err)
-		w.WriteHeader(http.StatusNoContent)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-
-	ls, err := o.getLoginState(w, r)
-	if err != nil {
-		klog.Errorf("error logging out: %v", err)
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-
-	token := ls.AccessToken()
 
 	configWithBearerToken := &rest.Config{
 		Host:        "https://" + k8sURL.Host,
@@ -221,27 +347,34 @@ func (o *openShiftAuth) logout(w http.ResponseWriter, r *http.Request) {
 	oauthClient, err := oauthv1client.NewForConfig(configWithBearerToken)
 	if err != nil {
 		klog.Errorf("failed setting up the oauthaccesstokens client: %v", err)
-		w.WriteHeader(http.StatusNoContent)
+		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
-	if err := oauthClient.OAuthAccessTokens().Delete(ctx, tokenToObjectName(token), metav1.DeleteOptions{}); err != nil {
+	err = oauthClient.OAuthAccessTokens().Delete(ctx, tokenToObjectName(token), metav1.DeleteOptions{})
+	if err != nil {
 		klog.Errorf("failed to revoke access token on logout: %v", err)
 	}
 
-	if refreshToken := ls.RefreshToken(); refreshToken != "" {
-		if delErr := oauthClient.OAuthAuthorizeTokens().Delete(ctx, tokenToObjectName(refreshToken), metav1.DeleteOptions{}); delErr != nil {
-			klog.V(4).Infof("failed to revoke refresh token on logout: %v", delErr)
-		}
+	if err != nil || cleanupErr != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
 	}
 
 	w.WriteHeader(http.StatusNoContent)
 }
 
 func (o *openShiftAuth) refreshSession(ctx context.Context, w http.ResponseWriter, r *http.Request, oauthConfig *oauth2.Config, cookieRefreshToken string) (*sessions.LoginState, error) {
-	actual, _ := o.refreshLock.LoadOrStore(cookieRefreshToken, &sync.Mutex{})
-	actual.(*sync.Mutex).Lock()
-	defer actual.(*sync.Mutex).Unlock()
+	guard, release := o.sessionGuard(r, cookieRefreshToken)
+	if guard == nil {
+		return nil, fmt.Errorf("no session credentials are available")
+	}
+	defer release()
+	guard.Lock()
+	defer guard.Unlock()
+	if guard.loggedOut {
+		return nil, fmt.Errorf("session was logged out")
+	}
 
 	session, err := o.sessions.GetSession(w, r)
 	if err != nil {
@@ -251,7 +384,10 @@ func (o *openShiftAuth) refreshSession(ctx context.Context, w http.ResponseWrite
 	// if the refresh token got changed by someone else in the meantime (guarded by the refreshLock),
 	//  use the most current session instead of doing the full token refresh
 	if session != nil && session.RefreshToken() != cookieRefreshToken {
-		o.sessions.UpdateCookieRefreshToken(w, r, session.RefreshToken()) // we must update our own client session, too!
+		o.sessions.UpdateCookieRefreshToken(w, r, session.RefreshToken())
+		o.guardLock.Lock()
+		o.rememberAlias("refresh:"+session.RefreshToken(), guard, time.Now())
+		o.guardLock.Unlock()
 		return session, nil
 	}
 
@@ -269,6 +405,13 @@ func (o *openShiftAuth) refreshSession(ctx context.Context, w http.ResponseWrite
 		return nil, fmt.Errorf("failed to update session tokens: %w", err)
 	}
 
+	guard.sessionToken = ls.SessionToken()
+	o.guardLock.Lock()
+	if newTokens.RefreshToken != "" {
+		o.rememberAlias("refresh:"+newTokens.RefreshToken, guard, time.Now())
+	}
+	o.rememberAlias("session:"+ls.SessionToken(), guard, time.Now())
+	o.guardLock.Unlock()
 	return ls, nil
 }
 
@@ -295,6 +438,16 @@ func (o *openShiftAuth) getLoginState(w http.ResponseWriter, r *http.Request) (*
 }
 
 func (o *openShiftAuth) recoverSession(w http.ResponseWriter, r *http.Request) (*sessions.LoginState, error) {
+	guard, release := o.sessionGuard(r, "")
+	if guard != nil {
+		defer release()
+		guard.Lock()
+		defer guard.Unlock()
+		if guard.loggedOut {
+			return nil, fmt.Errorf("session was logged out")
+		}
+	}
+
 	accessToken, expiry, ok := o.sessions.GetRecoveryCookie(r)
 	if !ok {
 		return nil, fmt.Errorf("no recovery cookie")
@@ -310,11 +463,24 @@ func (o *openShiftAuth) recoverSession(w http.ResponseWriter, r *http.Request) (
 		Expiry:      expiry,
 	}
 
-	ls, err := o.sessions.AddSession(w, r, nil, token)
+	var trackedSession string
+	if guard != nil {
+		trackedSession = guard.sessionToken
+	}
+	ls, err := o.sessions.RecoverSession(w, r, trackedSession, token)
 	if err != nil {
 		return nil, fmt.Errorf("failed to recover session: %w", err)
 	}
 
+	if guard != nil {
+		guard.sessionToken = ls.SessionToken()
+		o.guardLock.Lock()
+		o.rememberAlias("session:"+ls.SessionToken(), guard, time.Now())
+		if ls.RefreshToken() != "" {
+			o.rememberAlias("refresh:"+ls.RefreshToken(), guard, time.Now())
+		}
+		o.guardLock.Unlock()
+	}
 	klog.V(4).Info("session recovered from cookie after pod restart")
 	return ls, nil
 }
