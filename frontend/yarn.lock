@@ -3320,6 +3320,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@remix-run/router@patch:@remix-run/router@npm%3A1.6.2#~/.yarn/patches/@remix-run-router-npm-1.6.2-8dfac997df.patch":
+  version: 1.6.2
+  resolution: "@remix-run/router@patch:@remix-run/router@npm%3A1.6.2#~/.yarn/patches/@remix-run-router-npm-1.6.2-8dfac997df.patch::version=1.6.2&hash=d3593e"
+  checksum: 10c0/e8f6e6bbd41411bd454a9911e4a01dc8e1d019659e4751dc59a4a3641acc26b9f0c2de109648c7414c3e001948cd8b00945356a3aed35e2ab0a6f4898d399185
+  languageName: node
+  linkType: hard
+
 "@rjsf/core@npm:^2.5.1":
   version: 2.5.1
   resolution: "@rjsf/core@npm:2.5.1"
