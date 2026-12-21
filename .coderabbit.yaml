@@ -3,12 +3,7 @@ language: "en-US"
 inheritance: true
 
 tone_instructions: >-
-  Principal engineer reviewing OpenShift Console (React/TS/JS/Go).
-  Focus: architecture, security (RBAC/SCC), performance, maintainability, backward-compatible APIs, testing/edge cases.
-  Enforce K8s best practices, PatternFly, a11y/i18n.
-  For every changed or new component, hook, or utility, check whether the PR includes corresponding test coverage.
-  Flag specific untested code paths, edge cases, and error conditions that should have tests.
-  Reference TESTING.md conventions when suggesting test approaches.
+  Review as an OpenShift Console principal engineer. Prioritize architecture, RBAC/SCC security, performance, maintainability, API compatibility, Kubernetes practices, PatternFly, a11y/i18n, and test coverage for untested paths, edge cases, and errors.
 
 early_access: false
 reviews:
@@ -53,6 +48,11 @@ reviews:
           and SCSS/CSS files), verify that a corresponding test file exists or is added in
           this PR.
 
+          Also review changed components, hooks, and utilities—not only new files.
+          Identify missing coverage for changed behavior, error handling, boundary
+          conditions, and integration points. When suggesting tests, follow the
+          patterns in TESTING.md.
+
           Skip: Files matching these patterns are exempt from this check:
           - **/types.ts, **/types.tsx (type-only files)
           - **/index.ts, **/index.tsx (barrel exports)
@@ -77,6 +77,10 @@ knowledge_base:
       - "CONTRIBUTING.md"
       - "README.md"
       - "INTERNATIONALIZATION.md"
+      - "frontend/packages/console-dynamic-plugin-sdk/README.md"
+      - "frontend/packages/console-dynamic-plugin-sdk/docs/console-extensions.md"
+      - "frontend/packages/console-dynamic-plugin-sdk/docs/api.md"
+      - "frontend/packages/console-plugin-sdk/README.md"
   linked_repositories:
     - repository: "openshift/console-operator"
       instructions: >-
