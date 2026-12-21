@@ -7,6 +7,14 @@ type SharedModuleMetadata = Partial<{
   singleton: boolean;
 
   /**
+   * If `undefined`, determine the required version from package dependencies.
+   * If `false`, disable required version checks for this module.
+   *
+   * @default undefined
+   */
+  requiredVersion: false | undefined;
+
+  /**
    * If `true`, plugins will provide their own fallback version of the module.
    *
    * The fallback module will be loaded when a matching module is not found within
@@ -26,6 +34,8 @@ export const sharedPluginModules = [
   '@openshift-console/dynamic-plugin-sdk-internal',
   '@patternfly/react-topology',
   'react',
+  'react-dom',
+  'react/jsx-runtime',
   'react-i18next',
   'react-redux',
   'react-router',
@@ -45,6 +55,9 @@ const sharedPluginModulesMetadata: Record<SharedModuleNames, SharedModuleMetadat
   '@openshift-console/dynamic-plugin-sdk-internal': { singleton: true, allowFallback: false },
   '@patternfly/react-topology': { singleton: true, allowFallback: false },
   react: { singleton: true, allowFallback: false },
+  // Fallback keeps plugins compatible with Console versions that do not share these modules.
+  'react-dom': { singleton: true, allowFallback: true, requiredVersion: false },
+  'react/jsx-runtime': { singleton: true, allowFallback: true, requiredVersion: false },
   'react-i18next': { singleton: true, allowFallback: false },
   'react-redux': { singleton: true, allowFallback: false },
   'react-router': { singleton: true, allowFallback: false },
@@ -60,6 +73,10 @@ const sharedPluginModulesMetadata: Record<SharedModuleNames, SharedModuleMetadat
 export const getSharedModuleMetadata = (
   moduleName: SharedModuleNames,
 ): Required<SharedModuleMetadata> => {
-  const { singleton = false, allowFallback = true } = sharedPluginModulesMetadata[moduleName];
-  return { singleton, allowFallback };
+  const {
+    singleton = false,
+    allowFallback = true,
+    requiredVersion = undefined,
+  } = sharedPluginModulesMetadata[moduleName];
+  return { singleton, allowFallback, requiredVersion };
 };
