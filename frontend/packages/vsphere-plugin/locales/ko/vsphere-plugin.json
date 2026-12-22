@@ -6,7 +6,7 @@
   "Default data store": "기본 데이터 저장소",
   "Degraded": "성능 저하",
   "Delayed propagation of configuration": "구성 전파가 지연되었습니다",
-  "Enter the name of the vSphere data center that contains the virtual machines currently backing-up the cluster.": "현재 클러스터를 지원하는 가상 머신이 포함된 vSphere 데이터 센터의 이름을 입력합니다.",
+  "Enter the name of the vSphere data center that contains the virtual machines currently backing-up the cluster.<br/><strong>Warning: Updating this value once the configuration has been saved will detach any existing PersistentVolumes.</strong>": "클러스터를 현재 백업 중인 가상 머신이 포함된 vSphere 데이터 센터의 이름을 입력하십시오.<br/><strong>경고: 구성이 저장된 후 이 값을 업데이트하면 기존 PersistentVolume이 분리됩니다.</strong>",
   "Enter the name of the vSphere vCenter cluster where OpenShift Container Platform is installed.": "OpenShift Container Platform이 설치된 vSphere vCenter 클러스터의 이름을 입력합니다.",
   "Enter the network address of the vCenter server. It can either be a domain name or IP address": "vCenter 서버의 네트워크 주소를 입력합니다. 도메인 이름 또는 IP 주소일 수 있습니다.",
   "Enter the vSphere vCenter password. The password will be stored in a Secret in the kube-system namespace for this cluster. An incorrect password will render the cluster nodes unschedulable (known issue: OCPBUGS-2353).": "vSphere vCenter 암호를 입력합니다. 암호가 이 클러스터의 kube-system 네임스페이스에 있는 Secret에 저장됩니다. 잘못된 암호가 클러스터 노드를 예약할 수 없게 됩니다(알려진 문제: OCPBUGS-2353).",
@@ -30,7 +30,6 @@
   "Monitored operators": "모니터링된 Operator",
   "No errors reported": "보고된 오류가 없음",
   "Not configured yet": "아직 구성되지 않음",
-  "Note, that existing resources (like already bound PVCs) might get broken by these changes.": "이러한 변경으로 인해 기존 리소스(예: 이미 바인딩된 PVC)가 손상될 수 있습니다.",
   "Operator": "Operator",
   "Password": "암호",
   "Pending": "대기 중",
@@ -45,7 +44,7 @@
   "Status": "상태",
   "Storage": "스토리지",
   "Synchronization failed": "동기화에 실패했습니다",
-  "The configuration process updates operator statuses and reboots nodes. This process typically takes about an hour. Existing resources such as previously bound Persistent Volume Claims might become disconnected.": "구성 프로세스는 Operator 상태를 업데이트하고 노드를 재부팅합니다. 이 프로세스는 일반적으로 약 1시간 정도 걸립니다. 이전에 바인딩된 영구 볼륨 클레임과 같은 기존 리소스는 연결이 끊어질 수 있습니다.",
+  "The configuration process updates operator statuses and reboots nodes. This process typically takes about an hour. Existing resources such as previously bound Persistent Volume Claims might become disconnected.<br/>Note, that existing resources (like already bound PVCs) might get broken by these changes.": "구성 프로세스 중에 Operator 상태가 업데이트되고 노드가 재부팅됩니다. 이 프로세스는 일반적으로 약 1시간 정도 걸립니다. 이전에 바인딩된 영구 볼륨 클레임(Persistent Volume Claim: PVC) 과 같은 기존 리소스는 연결이 끊어질 수 있습니다.<br/>참고: 이러한 변경으로 인해 이미 바인딩된 PVC와 같은 기존 리소스가 손상될 수 있습니다.",
   "The following content was expected to be defined in the configMap: {{ expectedValues }}": "configMap에 다음 콘텐츠를 정의해야 합니다. {{ expectedValues }}",
   "The vSphere Connection check is failing.": "vSphere 연결 검사에 실패했습니다.",
   "Unexpected error": "예기치 않은 오류",
@@ -58,6 +57,5 @@
   "vSphere connection": "vSphere 연결",
   "vSphere connection configuration": "vSphere 연결 구성",
   "vSphere Problem Detector (can be outdated)": "vSphere Problem Detector (더 이상 사용되지 않을 수 있음)",
-  "Warning: Updating this value once the configuration has been saved will detach any existing PersistentVolumes.": "경고: 구성이 저장된 후 이 값을 업데이트하면 기존 영구 볼륨이 분리됩니다.",
   "Warning: Updating this value will break any existing PersistentVolumes.": "경고: 이 값을 업데이트하면 기존 영구 볼륨이 중단됩니다."
 }

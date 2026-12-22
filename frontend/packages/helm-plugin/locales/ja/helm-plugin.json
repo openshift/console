@@ -97,7 +97,6 @@
   "Must be a valid OCI URL or a valid HTTP/HTTPS .tar file; for example, oci://registry.example.com/chart, https://example.com/chart-1.0.0.tgz.": "有効な OCI URL または有効な HTTP/HTTPS .tar ファイルである必要があります。例: oci://registry.example.com/chart、https://example.com/chart-1.0.0.tgz。",
   "Name": "名前",
   "Name must consist of lowercase letters, numbers, and hyphens. It must start with a letter and end with a letter or number.": "名前は小文字、数字、およびハイフンで構成されている必要があります。また、先頭が文字で末尾が文字または数字である必要があります。",
-  "Namespace": "Namespace",
   "Namespaced scoped  (ProjectHelmChartRepository)": "namespace を使用したスコープ設定(ProjectHelmChartRepository)",
   "Next": "次へ",
   "No Helm releases found": "Helm リリースが見つかりません",

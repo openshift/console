@@ -6,7 +6,7 @@
   "Default data store": "Almacén de datos predeterminado",
   "Degraded": "Degradado",
   "Delayed propagation of configuration": "Propagación retrasada de la configuración",
-  "Enter the name of the vSphere data center that contains the virtual machines currently backing-up the cluster.": "Ingrese el nombre del centro de datos de vSphere que contiene las máquinas virtuales que actualmente realizan copias de seguridad del clúster.",
+  "Enter the name of the vSphere data center that contains the virtual machines currently backing-up the cluster.<br/><strong>Warning: Updating this value once the configuration has been saved will detach any existing PersistentVolumes.</strong>": "Introduzca el nombre del centro de datos de vSphere que contiene las máquinas virtuales que actualmente realizan copias de seguridad del clúster.<br/><strong>Advertencia: Si actualiza este valor una vez que se haya guardado la configuración, se desvincularán todos los PersistentVolumes existentes.</strong>",
   "Enter the name of the vSphere vCenter cluster where OpenShift Container Platform is installed.": "Introduzca el nombre del clúster de vSphere vCenter donde está instalado OpenShift Container Platform.",
   "Enter the network address of the vCenter server. It can either be a domain name or IP address": "Ingrese la dirección de red del servidor vCenter. Puede ser un nombre de dominio o una dirección IP",
   "Enter the vSphere vCenter password. The password will be stored in a Secret in the kube-system namespace for this cluster. An incorrect password will render the cluster nodes unschedulable (known issue: OCPBUGS-2353).": "Ingrese la contraseña de vSphere vCenter. La contraseña se almacenará en un secreto en el espacio de nombres del sistema kube para este clúster. Una contraseña incorrecta hará que los nodos del clúster no se puedan programar (problema conocido: OCPBUGS-2353).",
@@ -30,7 +30,6 @@
   "Monitored operators": "Operadores monitoreados",
   "No errors reported": "No se informaron errores",
   "Not configured yet": "Aún sin configuración",
-  "Note, that existing resources (like already bound PVCs) might get broken by these changes.": "Tenga en cuenta que estos cambios pueden dañar los recursos existentes (como las PVC ya vinculadas).",
   "Operator": "Operador",
   "Password": "Contraseña",
   "Pending": "Pendiente",
@@ -45,7 +44,7 @@
   "Status": "Estado",
   "Storage": "Almacenamiento",
   "Synchronization failed": "Falló la sincronización",
-  "The configuration process updates operator statuses and reboots nodes. This process typically takes about an hour. Existing resources such as previously bound Persistent Volume Claims might become disconnected.": "El proceso de configuración actualiza los estados de los operadores y reinicia los nodos. Este proceso suele tardar aproximadamente una hora. Los recursos existentes, como las reclamaciones de volumen persistente previamente vinculadas, podrían desconectarse.",
+  "The configuration process updates operator statuses and reboots nodes. This process typically takes about an hour. Existing resources such as previously bound Persistent Volume Claims might become disconnected.<br/>Note, that existing resources (like already bound PVCs) might get broken by these changes.": "El proceso de configuración actualiza el estado de los operadores y reinicia los nodos. Este proceso suele durar aproximadamente una hora. Es posible que los recursos existentes, como las solicitudes de volumen persistente previamente vinculadas, se desconecten.<br/>Tenga en cuenta que los recursos existentes (como los PVC ya vinculados) podrían verse afectados por estos cambios.",
   "The following content was expected to be defined in the configMap: {{ expectedValues }}": "Se esperaba que el siguiente contenido se definiera en configMap: {{ expectedValues }}",
   "The vSphere Connection check is failing.": "La comprobación de la conexión de vSphere está fallando.",
   "Unexpected error": "Error inesperado",
@@ -58,6 +57,5 @@
   "vSphere connection": "Conexión de vSphere",
   "vSphere connection configuration": "Configuración de conexión de vSphere",
   "vSphere Problem Detector (can be outdated)": "Detector de problemas de vSphere (puede estar desactualizado)",
-  "Warning: Updating this value once the configuration has been saved will detach any existing PersistentVolumes.": "Advertencia: Al actualizar este valor una vez guardada la configuración, se desconectarán los PersistentVolumes existentes.",
   "Warning: Updating this value will break any existing PersistentVolumes.": "Advertencia: La actualización de este valor interrumpirá cualquier PersistentVolumes existente."
 }
