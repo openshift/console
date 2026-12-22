@@ -16,7 +16,8 @@ the Red Hat Globalization team uses for translation jobs.
 Before running either tool, you must first install the [unofficial Memsource CLI client]. You also
 have to [configure it with your Memsource login info].
 
-Once your login info is configured, you should be able to log in by running `source ~/.memsourcerc`.
+Once your login info is configured, log in by running `source ~/.memsourcerc`. The download script
+loads this file automatically when `memsource` is missing from `PATH`.
 
 Example CLI usage for upload script: `yarn memsource-upload -v 4.8 -s 200`
 

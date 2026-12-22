@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
-set -exuo pipefail
+set +x
+set -euo pipefail
 
 source ./i18n-scripts/languages.sh
 
@@ -21,6 +22,17 @@ if [ -n "$GIT_STATUS" ]; then
   exit 1
 fi
 
+if ! command -v memsource >/dev/null; then
+  if [[ -r "$HOME/.memsourcerc" ]]; then
+    source "$HOME/.memsourcerc"
+  fi
+  if ! command -v memsource >/dev/null; then
+    echo 'memsource is unavailable. Install memsource-cli and configure ~/.memsourcerc.' >&2
+    exit 1
+  fi
+fi
+
+set -x
 echo "Downloading PO files from Project ID \"$PROJECT_ID\""
 
 DOWNLOAD_PATH="$(mktemp -d)" || { echo "Failed to create temp folder"; exit 1; }
@@ -30,13 +42,16 @@ DOWNLOAD_PATH="$(mktemp -d)" || { echo "Failed to create temp folder"; exit 1; }
 for i in "${LANGUAGES[@]}"
 do
   COUNTER=0
-  CURRENT_PAGE=( $(memsource job list --project-id "$PROJECT_ID" --target-lang "$i" -f value --page-number 0 -c uid) )
-  until [ -z "$CURRENT_PAGE" ]
+  while true
   do
-    ((COUNTER++))
+    CURRENT_PAGE=$(memsource job list --project-id "$PROJECT_ID" --target-lang "$i" -f value --page-number "$COUNTER" -c uid)
+    if [[ -z "$CURRENT_PAGE" ]]; then
+      break
+    fi
+    read -r -a JOB_IDS <<< "${CURRENT_PAGE//$'\n'/ }"
+    ((COUNTER+=1))
     echo Downloading page "$COUNTER"
-    memsource job download --project-id "$PROJECT_ID" --output-dir "$DOWNLOAD_PATH/$i" --job-id "${CURRENT_PAGE[@]}"
-    CURRENT_PAGE=$(memsource job list --project-id "$PROJECT_ID" --target-lang "$i" -f value --page-number "$COUNTER" -c uid | tr '\n' ' ')
+    memsource job download --project-id "$PROJECT_ID" --output-dir "$DOWNLOAD_PATH/$i" --job-id "${JOB_IDS[@]}"
   done
 done
 
