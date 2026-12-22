@@ -97,7 +97,6 @@
   "Must be a valid OCI URL or a valid HTTP/HTTPS .tar file; for example, oci://registry.example.com/chart, https://example.com/chart-1.0.0.tgz.": "Debe ser una URL de OCI válida o un archivo .tar HTTP/HTTPS válido; por ejemplo, oci://registry.example.com/chart, https://example.com/chart-1.0.0.tgz.",
   "Name": "Nombre",
   "Name must consist of lowercase letters, numbers, and hyphens. It must start with a letter and end with a letter or number.": "El nombre debe constar de letras minúsculas, números y guiones. Debe comenzar con una letra y terminar con una letra o número.",
-  "Namespace": "Espacio de nombre",
   "Namespaced scoped  (ProjectHelmChartRepository)": "Espacio de nombres con alcance (ProjectHelmChartRepository)",
   "Next": "Próximo",
   "No Helm releases found": "No se encontraron lanzamientos de Helm",
