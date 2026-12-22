@@ -2,6 +2,50 @@ import { switchPerspective } from '@console/dev-console/integration-tests/suppor
 // eslint-disable-next-line import/no-cycle
 import { app } from '@console/dev-console/integration-tests/support/pages/app';
 
+const PERSPECTIVE_MENU_MAX_TOGGLE_CLICKS = 3;
+const PERSPECTIVE_MENU_OPEN_WAIT_MS = 5000;
+
+// Opens the perspective switcher menu. A toggle click can be lost, for example when the
+// toggle re-renders, and an assertion only retries queries, never the click. So wait
+// briefly for aria-expanded="true" after each click and click again while the menu is
+// still closed. Before every click the toggle is re-queried, and the click is skipped if
+// the toggle is already expanded, because a click closes the menu. That check and the click
+// are not atomic: if the menu opens in between, the click closes it and the next attempt,
+// if any, opens it again.
+const openPerspectiveMenu = (perspective: string, clicks = 0) => {
+  cy.byLegacyTestID('perspective-switcher-toggle').then(($toggle) => {
+    const expanded = $toggle.attr('aria-expanded');
+    if (expanded === 'true') {
+      return;
+    }
+    if (clicks >= PERSPECTIVE_MENU_MAX_TOGGLE_CLICKS) {
+      throw new Error(
+        `Perspective switcher menu did not open after ${clicks} clicks while switching to the "${perspective}" perspective (aria-expanded="${expanded}")`,
+      );
+    }
+    if (clicks > 0) {
+      const attempt = `${clicks + 1}/${PERSPECTIVE_MENU_MAX_TOGGLE_CLICKS}`;
+      cy.log(`Perspective switcher menu did not open, clicking the toggle again (${attempt})`);
+    }
+    cy.byLegacyTestID('perspective-switcher-toggle').click();
+    // Pass once the menu is open or the wait has elapsed; the next call decides whether to
+    // click again. The deadline starts at the first check after the click, and the query
+    // timeout only has to outlast it (.should() itself takes no timeout option).
+    let deadline: number | undefined;
+    cy.byLegacyTestID('perspective-switcher-toggle', {
+      timeout: 2 * PERSPECTIVE_MENU_OPEN_WAIT_MS,
+    }).should(($el) => {
+      if (deadline === undefined) {
+        deadline = Date.now() + PERSPECTIVE_MENU_OPEN_WAIT_MS;
+      }
+      if ($el.attr('aria-expanded') !== 'true' && Date.now() < deadline) {
+        throw new Error('Waiting for the perspective switcher menu to open');
+      }
+    });
+    openPerspectiveMenu(perspective, clicks + 1);
+  });
+};
+
 export const nav = {
   sidenav: {
     switcher: {
@@ -61,15 +105,7 @@ export const nav = {
                 if (toggleText.includes('Core platform')) {
                   cy.log('Already on admin perspective');
                 } else {
-                  cy.byLegacyTestID('perspective-switcher-toggle').click();
-
-                  // Wait for menu to open with timeout for React 18 event handling
-                  cy.byLegacyTestID('perspective-switcher-toggle').should(
-                    'have.attr',
-                    'aria-expanded',
-                    'true',
-                    { timeout: 10000 },
-                  );
+                  openPerspectiveMenu(newPerspective);
 
                   // Wait for menu options to be visible instead of fixed delay
                   cy.byLegacyTestID('perspective-switcher-menu-option', { timeout: 10000 })
@@ -101,16 +137,7 @@ export const nav = {
                   // Not on Developer - switch to it
                   cy.log(`Switching from "${trimmedText}" to Developer`);
 
-                  // Click to open menu
-                  cy.byLegacyTestID('perspective-switcher-toggle').click();
-
-                  // Wait for menu to open
-                  cy.byLegacyTestID('perspective-switcher-toggle').should(
-                    'have.attr',
-                    'aria-expanded',
-                    'true',
-                    { timeout: 10000 },
-                  );
+                  openPerspectiveMenu('Developer');
 
                   // Wait for menu options to be visible instead of fixed delay
                   cy.byLegacyTestID('perspective-switcher-menu-option', { timeout: 10000 })
