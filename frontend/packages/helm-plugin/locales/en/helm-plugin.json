@@ -92,6 +92,7 @@
   "Invalid YAML - {{errorText}}": "Invalid YAML - {{errorText}}",
   "Items per page": "Items per page",
   "Latest chart version": "Latest chart version",
+  "Loading versions": "Loading versions",
   "Maintainers": "Maintainers",
   "Must be a valid OCI URL or a valid HTTP/HTTPS .tar file; for example, oci://registry.example.com/chart, https://example.com/chart-1.0.0.tgz.": "Must be a valid OCI URL or a valid HTTP/HTTPS .tar file; for example, oci://registry.example.com/chart, https://example.com/chart-1.0.0.tgz.",
   "Name": "Name",

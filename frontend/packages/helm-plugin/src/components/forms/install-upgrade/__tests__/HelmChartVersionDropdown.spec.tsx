@@ -1,9 +1,10 @@
-import { screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { Formik } from 'formik';
-import { renderWithProviders } from '@console/shared/src/test-utils/unit-test-utils';
 import { HelmActionType } from '../../../../types/helm-types';
 import { getChartEntriesByName, getChartVersions } from '../../../../utils/helm-utils';
 import HelmChartVersionDropdown from '../HelmChartVersionDropdown';
+
+// Formik + mocks only; no Redux/router providers required.
 
 jest.mock('@console/shared/src/components/formik-fields/DropdownField', () => ({
   DropdownField: ({ label, title, disabled, helpText, name }: any) => (
@@ -17,8 +18,10 @@ jest.mock('@console/shared/src/components/formik-fields/DropdownField', () => ({
   ),
 }));
 
+const emptyChartRepositories = [];
 jest.mock('@console/internal/components/utils/k8s-watch-hook', () => ({
-  useK8sWatchResource: jest.fn(() => [[], true, null]),
+  // Stable list reference so the versions effect does not re-run every render.
+  useK8sWatchResource: jest.fn(() => [emptyChartRepositories, true, null]),
 }));
 
 jest.mock('@console/shared/src/hooks/useWarningModal', () => ({
@@ -87,7 +90,7 @@ const defaultProps = {
 };
 
 const renderDropdown = (props = {}) =>
-  renderWithProviders(
+  render(
     <Formik initialValues={formikInitialValues} onSubmit={jest.fn()}>
       <HelmChartVersionDropdown {...defaultProps} {...props} />
     </Formik>,
@@ -117,6 +120,15 @@ describe('HelmChartVersionDropdown', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('dropdown-disabled')).not.toBeInTheDocument();
     });
+  });
+
+  it('should show loading title while chart versions are fetching', () => {
+    mockCoFetch.mockReturnValue(new Promise(() => {}));
+
+    renderDropdown();
+
+    expect(screen.getByTestId('dropdown-title')).toHaveTextContent('Loading versions');
+    expect(screen.getByTestId('dropdown-disabled')).toBeVisible();
   });
 
   it('should display the current chart version in the dropdown title', async () => {

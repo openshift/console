@@ -1249,3 +1249,51 @@ func TestIsInstallableOCIChartTag(t *testing.T) {
 		})
 	}
 }
+
+func TestListOCISemVerTagsBoundsPagination(t *testing.T) {
+	var pages int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pages++
+		w.Header().Set("Content-Type", "application/json")
+		if pages == 1 {
+			w.Header().Set("Link", fmt.Sprintf(
+				`</v2/charts/mychart/tags/list?n=%d&last=1.0.0>; rel="next"`,
+				ociTagListPageSize))
+			fmt.Fprintf(w, `{"tags":["1.0.0", "latest"]}`)
+			return
+		}
+		// No Link → listing stops
+		fmt.Fprintf(w, `{"tags":["2.0.0","1.0.0_build.1"]}`)
+
+	}))
+	defer server.Close()
+
+	u, err := url.Parse(server.URL)
+	require.NoError(t, err)
+	ociRef := net.JoinHostPort(u.Hostname(), u.Port()) + "/charts/mychart"
+	tags, err := listOCISemVerTags(context.Background(), ociRef, server.Client(), true)
+	require.NoError(t, err)
+	require.Equal(t, 2, pages)
+	require.Equal(t, []string{"2.0.0", "1.0.0", "1.0.0+build.1"}, tags)
+}
+
+func TestListOCISemVerTags(t *testing.T) {
+	var pages int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pages++
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Link", fmt.Sprintf(
+			`</v2/charts/mychart/tags/list?n=%d&last=%d>; rel="next"`,
+			ociTagListPageSize, pages))
+		fmt.Fprintf(w, `{"tags":["0.0.%d"]}`, pages)
+
+	}))
+	defer server.Close()
+
+	u, err := url.Parse(server.URL)
+	require.NoError(t, err)
+	ociRef := net.JoinHostPort(u.Hostname(), u.Port()) + "/charts/mychart"
+	_, err = listOCISemVerTags(context.Background(), ociRef, server.Client(), true)
+	require.Error(t, err)
+	require.Equal(t, ociTagListMaxPages, pages)
+}

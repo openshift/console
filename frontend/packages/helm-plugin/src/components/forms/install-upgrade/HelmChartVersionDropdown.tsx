@@ -59,6 +59,7 @@ const HelmChartVersionDropdown: FC<HelmChartVersionDropdownProps> = ({
   } = useFormikContext<FormikValues>();
   const [helmChartVersions, setHelmChartVersions] = useState({});
   const [helmChartEntries, setHelmChartEntries] = useState<HelmChartMetaData[]>([]);
+  const [versionsLoading, setVersionsLoading] = useState(true);
   // Baseline values captured when the form mounts, used to detect whether
   // the user modified the YAML or form data before changing the chart version.
   const [initialYamlData, setInitialYamlData] = useState<string>(yamlData);
@@ -117,33 +118,41 @@ const HelmChartVersionDropdown: FC<HelmChartVersionDropdownProps> = ({
     let ignore = false;
 
     const fetchChartVersions = async () => {
+      setVersionsLoading(true);
       let json: { entries: HelmChartEntries };
 
       try {
         const response = await coFetch(`/api/helm/charts/index.yaml?namespace=${namespace}`);
         const yaml = await response.text();
+        if (ignore) return;
         json = safeYAMLToJS<{ entries: HelmChartEntries }>(yaml, { swallowExceptions: false });
+        const chartEntries = getChartEntriesByName(
+          json?.entries,
+          chartName,
+          chartRepoName,
+          chartRepositories,
+          annotatedName,
+          providerName,
+        );
+        if (!chartIndexEntry) {
+          setFieldValue(
+            'chartIndexEntry',
+            getChartIndexEntry(json?.entries, chartName, chartEntries[0]?.repoName),
+          );
+        }
+        setHelmChartRepos(json?.entries);
+        setHelmChartEntries(chartEntries);
+        setHelmChartVersions(getChartVersions(chartEntries, t));
       } catch {
         if (ignore) return;
+        setHelmChartRepos({});
+        setHelmChartEntries([]);
+        setHelmChartVersions({});
+      } finally {
+        if (!ignore) {
+          setVersionsLoading(false);
+        }
       }
-      if (ignore) return;
-      const chartEntries = getChartEntriesByName(
-        json?.entries,
-        chartName,
-        chartRepoName,
-        chartRepositories,
-        annotatedName,
-        providerName,
-      );
-      if (!chartIndexEntry) {
-        setFieldValue(
-          'chartIndexEntry',
-          getChartIndexEntry(json?.entries, chartName, chartEntries[0]?.repoName),
-        );
-      }
-      setHelmChartRepos(json?.entries);
-      setHelmChartEntries(chartEntries);
-      setHelmChartVersions(getChartVersions(chartEntries, t));
     };
     fetchChartVersions();
     return () => {
@@ -213,12 +222,15 @@ const HelmChartVersionDropdown: FC<HelmChartVersionDropdownProps> = ({
   };
 
   const isDisabled =
-    _.isEmpty(helmChartVersions) || (_.keys(helmChartVersions).length === 1 && !!chartVersion);
+    versionsLoading ||
+    _.isEmpty(helmChartVersions) ||
+    (_.keys(helmChartVersions).length === 1 && !!chartVersion);
 
   const helpText = helmAction === HelmActionType.Upgrade && t('Select the version to upgrade to.');
 
-  const title =
-    _.isEmpty(helmChartVersions) && !chartVersion
+  const title = versionsLoading
+    ? t('Loading versions')
+    : _.isEmpty(helmChartVersions) && !chartVersion
       ? t('No versions available')
       : helmChartVersions[`${chartVersion}`] ||
         concatVersions(

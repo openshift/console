@@ -1,6 +1,7 @@
 import * as fuzzy from 'fuzzysearch';
 import type { TFunction } from 'i18next';
 import * as _ from 'lodash';
+import { rcompare, valid } from 'semver';
 import type { Flatten } from '@console/internal/components/factory/list-page';
 import type { K8sResourceKind } from '@console/internal/module/k8s';
 import { modelFor, referenceFor } from '@console/internal/module/k8s';
@@ -181,8 +182,15 @@ export const concatVersions = (
 };
 
 export const getChartVersions = (chartEntries: HelmChartMetaData[], t: TFunction) => {
+  // Sort versions descending (greatest first).
+  const sortedEntries = [...chartEntries].sort((a, b) => {
+    if (valid(a.version) && valid(b.version)) {
+      return rcompare(a.version, b.version);
+    }
+    return (b.version || '').localeCompare(a.version || '');
+  });
   const chartVersions = _.reduce(
-    chartEntries,
+    sortedEntries,
     (obj, chart) => {
       if (!chart.urls?.length) {
         return obj;

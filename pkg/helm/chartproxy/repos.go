@@ -129,7 +129,7 @@ func ociHTTPClient(tlsConfig *tls.Config) (*http.Client, error) {
 	return newHTTPClient(tlsConfig, false)
 }
 
-func listOCISemVerTags(ctx context.Context, ociRef string, httpClient *http.Client) ([]string, error) {
+func listOCISemVerTags(ctx context.Context, ociRef string, httpClient *http.Client, plainHTTP bool) ([]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, ociTagListTimeout)
 	defer cancel()
 	repository, err := remote.NewRepository(ociRef)
@@ -137,7 +137,7 @@ func listOCISemVerTags(ctx context.Context, ociRef string, httpClient *http.Clie
 		return nil, fmt.Errorf("failed to create ORAS repository %s: %v", ociRef, err)
 	}
 	repository.Client = &auth.Client{Client: httpClient}
-	repository.PlainHTTP = false
+	repository.PlainHTTP = plainHTTP
 	repository.TagListPageSize = ociTagListPageSize
 	repository.TagListMaxPages = ociTagListMaxPages
 
@@ -256,11 +256,13 @@ func getIndexFile(hr helmRepo) (*repo.IndexFile, error) {
 	httpClient.Timeout = 5 * time.Second
 	regClient, err := registry.NewClient(registry.ClientOptHTTPClient(httpClient))
 	if err != nil {
-		return nil, fmt.Errorf("failed to create registry client: %v", err)
+		klog.V(4).Infof("failed to create registry client: %v", err)
+		return nil, fetcherr.SanitizeOCIIndexError(err)
 	}
-	tags, err := listOCISemVerTags(context.Background(), ociRef, httpClient)
+	tags, err := listOCISemVerTags(context.Background(), ociRef, httpClient, false)
 	if err != nil {
-		return nil, fmt.Errorf("failed to list tags: %v", err)
+		klog.V(4).Infof("failed to list tags: %v", err)
+		return nil, fetcherr.SanitizeOCIIndexError(err)
 	}
 	chartTags := make([]string, 0, len(tags))
 	for _, tag := range tags {
@@ -269,7 +271,8 @@ func getIndexFile(hr helmRepo) (*repo.IndexFile, error) {
 		}
 	}
 	if len(chartTags) == 0 {
-		return nil, fmt.Errorf("no versions found for registry artifact %s", ociRef)
+		klog.V(4).Infof("no versions found for registry artifact %s", ociRef)
+		return nil, fetcherr.ErrIndexFileNotFound
 	}
 	latest := chartTags[0]
 	genericClient := registry.NewGenericClient(regClient)
@@ -293,7 +296,8 @@ func getIndexFile(hr helmRepo) (*repo.IndexFile, error) {
 		},
 	})
 	if err != nil {
-		return nil, fmt.Errorf("failed to pull registry artifact %s: %v", ociRef, err)
+		klog.V(4).Infof("failed to pull registry artifact %s: %v", ociRef, err)
+		return nil, fetcherr.SanitizeOCIIndexError(err)
 	}
 
 	var configDescriptor *ocispec.Descriptor
@@ -304,16 +308,19 @@ func getIndexFile(hr helmRepo) (*repo.IndexFile, error) {
 		}
 	}
 	if configDescriptor == nil {
-		return nil, fmt.Errorf("OCI artifact %s has no helm config", ociRef)
+		klog.V(4).Infof("OCI artifact %s has no helm config", ociRef)
+		return nil, fetcherr.ErrIndexNotOCI
 	}
 	configData, err := genericClient.GetDescriptorData(pullResult.MemoryStore, *configDescriptor)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get config data for OCI artifact %s: %v", ociRef, err)
+		klog.V(4).Infof("failed to get config data for OCI artifact %s: %v", ociRef, err)
+		return nil, fetcherr.ErrIndexNotOCI
 	}
 
 	var meta chart.Metadata
 	if err := json.Unmarshal(configData, &meta); err != nil {
-		return nil, fmt.Errorf("failed to parse helm config for OCI artifact %s: %v", ociRef, err)
+		klog.V(4).Infof("failed to parse helm config for OCI artifact %s: %v", ociRef, err)
+		return nil, fetcherr.ErrIndexNotOCI
 	}
 
 	chartName := path.Base(hr.URL.Path)

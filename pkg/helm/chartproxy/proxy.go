@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sort"
 
+	"github.com/Masterminds/semver/v3"
 	chartutil "helm.sh/helm/v4/pkg/chart/v2/util"
 	repo "helm.sh/helm/v4/pkg/repo/v1"
 	"k8s.io/client-go/dynamic"
@@ -117,9 +118,27 @@ func (p *proxy) IndexFile(onlyCompatible bool, namespace string) (*repo.IndexFil
 						delKeys = append(delKeys, entries[0].Name+"--"+overwrites)
 					}
 
-					sort.Slice(entries, func(i, j int) bool {
-						return entries[i].Version < entries[j].Version
-					})
+					if helmRepo.URL != nil && helmRepo.URL.Scheme == "oci" {
+						// OCI tag listing is unordered; greatest version first.
+						sort.SliceStable(entries, func(i, j int) bool {
+							vi, erri := semver.NewVersion(entries[i].Version)
+							vj, errj := semver.NewVersion(entries[j].Version)
+							switch {
+							case erri != nil && errj != nil:
+								return entries[i].Version > entries[j].Version
+							case erri != nil:
+								return false
+							case errj != nil:
+								return true
+							default:
+								return vi.GreaterThan(vj)
+							}
+						})
+					} else {
+						sort.Slice(entries, func(i, j int) bool {
+							return entries[i].Version < entries[j].Version
+						})
+					}
 
 					indexFile.Entries[key+"--"+helmRepo.Name] = entries
 				}
