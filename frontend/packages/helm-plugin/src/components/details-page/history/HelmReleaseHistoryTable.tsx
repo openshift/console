@@ -12,6 +12,7 @@ import type {
   DataViewTh,
 } from '@patternfly/react-data-view/dist/esm/DataViewTable/DataViewTable';
 import { InnerScrollContainer, SortByDirection } from '@patternfly/react-table';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { LoadingBox } from '@console/internal/components/utils';
@@ -25,7 +26,9 @@ import { getRevisionRows } from '../../forms/rollback/RevisionListRow';
 interface HelmReleaseHistoryTableProps {
   releaseHistory: HelmRelease[];
   isLoading?: boolean;
-  customColumns?: (
+  /** Pure column builder; it runs inside useMemo, so it must not call hooks. */
+  getCustomColumns?: (
+    t: TFunction,
     sortBy: { index: number; direction: SortByDirection },
     onSort: (event: MouseEvent, columnId: string, direction: SortByDirection) => void,
   ) => DataViewTh[];
@@ -37,7 +40,7 @@ interface HelmReleaseHistoryTableProps {
 const HelmReleaseHistoryTable: FC<HelmReleaseHistoryTableProps> = ({
   releaseHistory,
   isLoading = false,
-  customColumns,
+  getCustomColumns,
   customRowRenderer,
   customGetColumnIndexById,
   customSortFunctions,
@@ -79,7 +82,10 @@ const HelmReleaseHistoryTable: FC<HelmReleaseHistoryTableProps> = ({
   );
 
   const defaultColumns = useRevisionListColumns(sortBy, onSort);
-  const columns = customColumns ? customColumns(sortBy, onSort) : defaultColumns;
+  const columns = useMemo(
+    () => (getCustomColumns ? getCustomColumns(t, sortBy, onSort) : defaultColumns),
+    [getCustomColumns, t, sortBy, onSort, defaultColumns],
+  );
 
   // Sort the release history based on the selected column
   const sortedReleaseHistory = useMemo(() => {

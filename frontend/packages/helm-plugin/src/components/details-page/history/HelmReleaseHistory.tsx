@@ -10,7 +10,7 @@ import type { HelmRelease } from '../../../types/helm-types';
 import { fetchHelmReleaseHistory } from '../../../utils/helm-utils';
 import HelmReleaseHistoryTable from './HelmReleaseHistoryTable';
 import {
-  useHelmReleaseHistoryColumns,
+  getHelmReleaseHistoryColumns,
   getHelmReleaseHistoryRows,
   getHistoryColumnIndexById,
 } from './HelmReleaseHistoryTableHelpers';
@@ -84,7 +84,7 @@ const HelmReleaseHistory: FC<HelmReleaseHistoryProps> = ({
       <HelmReleaseHistoryTable
         releaseHistory={revisions}
         isLoading={!revisionsLoaded}
-        customColumns={useHelmReleaseHistoryColumns}
+        getCustomColumns={getHelmReleaseHistoryColumns}
         customRowRenderer={customRowRenderer}
         customGetColumnIndexById={getHistoryColumnIndexById}
         customSortFunctions={customSortFunctions}
