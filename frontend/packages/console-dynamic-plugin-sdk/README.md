@@ -139,6 +139,12 @@ The following shared modules are provided by Console, without plugins providing 
 - `redux`
 - `redux-thunk`
 
+The following shared modules are provided by Console, with plugins providing their own fallback
+version to remain compatible with Console versions that do not provide them:
+
+- `react-dom`
+- `react/jsx-runtime`
+
 Any shared modules provided by Console without plugin provided fallback are listed as `dependencies`
 in the `package.json` manifest of `@openshift-console/dynamic-plugin-sdk` package.
 
@@ -203,6 +209,12 @@ This section documents notable changes in Console provided shared modules and ot
 - Removed Bootstrap `table`, `text-muted`, `text-secondary` styling.
 - Removed `co-m-pane__details` and `details-item` styling. Use
   [PatternFly DescriptionList](https://www.patternfly.org/components/description-list) instead.
+
+#### Console 4.21.x
+
+- Added `react-dom` and `react/jsx-runtime` shared modules. Plugins provide their own fallback
+  version of these modules, so they remain compatible with Console versions that do not provide
+  them as shared modules.
 
 #### Console 4.20.x
 
