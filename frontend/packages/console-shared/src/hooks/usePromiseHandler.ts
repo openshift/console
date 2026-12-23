@@ -11,7 +11,10 @@ export const usePromiseHandler: PromiseHandlerHook = <T extends unknown = any>()
         return res;
       })
       .catch((error) => {
-        setErrorMessage(error.toString?.() || 'An error occurred. Please try again.');
+        setErrorMessage(
+          error.toString?.() ||
+            'An error occurred. Try again. If the problem continues, check your permissions and network connection, or contact your cluster administrator.',
+        );
         return Promise.reject(error);
       })
       .finally(() => setInProgress(false));

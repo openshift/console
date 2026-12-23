@@ -10,7 +10,7 @@ jest.mock('react-i18next', () => ({
     t: (key: string) => key.replace(/^helm-plugin~/, ''),
     i18n: { language: 'en' },
   }),
-  Trans: () => <span>Select the version to rollback to</span>,
+  Trans: () => <span>Select the version to roll back to</span>,
 }));
 
 jest.mock('@console/shared/src/components/form-utils/FormBody', () => ({
@@ -149,7 +149,7 @@ const defaultProps = {
   releaseHistory: mockReleaseHistory,
   helmActionConfig: {
     type: HelmActionType.Rollback,
-    title: 'Rollback Helm release',
+    title: 'Roll back Helm release',
     subTitle: 'Select a version to rollback to.',
     helmReleaseApi: '/api/helm/release',
     fetch: jest.fn(),
@@ -165,13 +165,13 @@ describe('HelmReleaseRollbackForm', () => {
   it('should render the form title', () => {
     renderWithProviders(<HelmReleaseRollbackForm {...defaultProps} />);
 
-    expect(screen.getByText('Rollback Helm release')).toBeVisible();
+    expect(screen.getByText('Roll back Helm release')).toBeVisible();
   });
 
-  it('should display the rollback help text', () => {
+  it('should display the roll back help text', () => {
     renderWithProviders(<HelmReleaseRollbackForm {...defaultProps} />);
 
-    expect(screen.getByText('Select the version to rollback to')).toBeVisible();
+    expect(screen.getByText('Select the version to roll back to')).toBeVisible();
   });
 
   it('should render the revision history table with release entries', () => {
@@ -181,36 +181,36 @@ describe('HelmReleaseRollbackForm', () => {
     expect(screen.getByText('Revision history')).toBeVisible();
   });
 
-  it('should render Rollback as the submit button label', () => {
+  it('should render Roll back as the submit button label', () => {
     renderWithProviders(<HelmReleaseRollbackForm {...defaultProps} />);
 
-    expect(screen.getByRole('button', { name: 'Rollback' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Roll back' })).toBeVisible();
   });
 
   it('should disable submit button when form is not dirty', () => {
     renderWithProviders(<HelmReleaseRollbackForm {...defaultProps} dirty={false} />);
 
-    expect(screen.getByRole('button', { name: 'Rollback' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Roll back' })).toBeDisabled();
   });
 
   it('should disable submit button when form is submitting', () => {
     renderWithProviders(<HelmReleaseRollbackForm {...defaultProps} dirty isSubmitting />);
 
-    expect(screen.getByRole('button', { name: 'Rollback' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Roll back' })).toBeDisabled();
   });
 
   it('should enable submit button when form is dirty and has no errors', () => {
     renderWithProviders(<HelmReleaseRollbackForm {...defaultProps} dirty isSubmitting={false} />);
 
-    expect(screen.getByRole('button', { name: 'Rollback' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Roll back' })).not.toBeDisabled();
   });
 
   it('should display submit error when status has submitError', () => {
     renderWithProviders(
-      <HelmReleaseRollbackForm {...defaultProps} status={{ submitError: 'Rollback failed' }} />,
+      <HelmReleaseRollbackForm {...defaultProps} status={{ submitError: 'Roll back failed' }} />,
     );
 
-    expect(screen.getByText('Rollback failed')).toBeVisible();
+    expect(screen.getByText('Roll back failed')).toBeVisible();
   });
 
   it('should render Cancel button', () => {

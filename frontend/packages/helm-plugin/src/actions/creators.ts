@@ -60,7 +60,7 @@ export const getHelmRollbackAction = (
   t: TFunction,
 ): Action => ({
   id: 'rollback-helm',
-  label: t('helm-plugin~Rollback'),
+  label: t('helm-plugin~Roll back'),
   cta: {
     href: `/helm-releases/ns/${namespace}/${releaseName}/rollback?actionOrigin=${actionOrigin}`,
   },

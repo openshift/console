@@ -161,7 +161,7 @@ test.describe('Helm Release', { tag: ['@helm', '@smoke'] }, () => {
       await helmPage.clickKebabMenu();
       const upgradeAction = helmDetailsPage.getActionMenuItem('Upgrade');
       await expect(upgradeAction).toBeVisible({ timeout: 15_000 });
-      await expect(helmDetailsPage.getActionMenuItem('Rollback')).toBeVisible();
+      await expect(helmDetailsPage.getActionMenuItem('Roll back')).toBeVisible();
       await expect(helmDetailsPage.getActionMenuItem('Delete Helm release')).toBeVisible();
       await page.keyboard.press('Escape');
     });
@@ -175,13 +175,13 @@ test.describe('Helm Release', { tag: ['@helm', '@smoke'] }, () => {
       await helmPage.waitForHelmReleaseDeployed(ns, releaseName);
     });
 
-    await test.step('Rollback helm release (HR-08-TC03)', async () => {
+    await test.step('Roll back helm release (HR-08-TC03)', async () => {
       await helmPage.navigateToHelmReleases(ns);
       await helmPage.searchByName(releaseName);
       await helmPage.clickReleaseName(releaseName);
       await helmDetailsPage.clickActionsMenu();
-      await expect(helmDetailsPage.getActionMenuItem('Rollback')).toBeVisible();
-      await helmDetailsPage.getActionMenuItem('Rollback').click();
+      await expect(helmDetailsPage.getActionMenuItem('Roll back')).toBeVisible();
+      await helmDetailsPage.getActionMenuItem('Roll back').click();
       await helmPage.selectRevision();
       await helmPage.clickRollbackButton();
       await expect(helmDetailsPage.getSectionHeading()).toBeVisible({ timeout: 30_000 });
