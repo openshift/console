@@ -25,7 +25,7 @@ jest.mock('../HelmReleaseHistoryTable', () => {
 });
 
 jest.mock('../HelmReleaseHistoryTableHelpers', () => ({
-  useHelmReleaseHistoryColumns: jest.fn(),
+  getHelmReleaseHistoryColumns: jest.fn(),
   getHelmReleaseHistoryRows: jest.fn().mockReturnValue([]),
   getHistoryColumnIndexById: jest.fn().mockReturnValue(0),
 }));

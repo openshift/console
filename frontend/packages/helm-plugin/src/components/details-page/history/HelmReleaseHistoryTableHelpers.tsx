@@ -1,10 +1,10 @@
 import type { FC, MouseEvent } from 'react';
-import { useMemo } from 'react';
 import type {
   DataViewTd,
   DataViewTh,
 } from '@patternfly/react-data-view/dist/esm/DataViewTable/DataViewTable';
 import type { SortByDirection, ThProps } from '@patternfly/react-table';
+import type { TFunction } from 'i18next';
 import { Trans, useTranslation } from 'react-i18next';
 import { ActionMenu } from '@console/shared/src/components/actions/menu/ActionMenu';
 import { Timestamp } from '@console/shared/src/components/datetime/Timestamp';
@@ -58,93 +58,88 @@ const HelmReleaseHistoryKebab: FC<HelmReleaseHistoryKebabProps> = ({ obj }) => {
   );
 };
 
-export const useHelmReleaseHistoryColumns = (
+export const getHelmReleaseHistoryColumns = (
+  t: TFunction,
   sortBy: { index: number; direction: SortByDirection },
   onSort: (event: MouseEvent, columnId: string, direction: SortByDirection) => void,
-): DataViewTh[] => {
-  const { t } = useTranslation('helm-plugin');
-  return useMemo(
-    () => [
-      {
-        cell: t('Revision'),
-        props: {
-          modifier: 'nowrap' as const,
-          sort: {
-            columnIndex: 0,
-            sortBy: { index: sortBy.index, direction: sortBy.direction },
-            onSort: (event, index, direction) => onSort(event, 'revision', direction),
-          },
-        } as ThProps,
+): DataViewTh[] => [
+  {
+    cell: t('helm-plugin~Revision'),
+    props: {
+      modifier: 'nowrap' as const,
+      sort: {
+        columnIndex: 0,
+        sortBy: { index: sortBy.index, direction: sortBy.direction },
+        onSort: (event, index, direction) => onSort(event, 'revision', direction),
       },
-      {
-        cell: t('Updated'),
-        props: {
-          modifier: 'nowrap' as const,
-          sort: {
-            columnIndex: 1,
-            sortBy: { index: sortBy.index, direction: sortBy.direction },
-            onSort: (event, index, direction) => onSort(event, 'updated', direction),
-          },
-        } as ThProps,
+    } as ThProps,
+  },
+  {
+    cell: t('helm-plugin~Updated'),
+    props: {
+      modifier: 'nowrap' as const,
+      sort: {
+        columnIndex: 1,
+        sortBy: { index: sortBy.index, direction: sortBy.direction },
+        onSort: (event, index, direction) => onSort(event, 'updated', direction),
       },
-      {
-        cell: t('Status'),
-        props: {
-          modifier: 'nowrap' as const,
-          sort: {
-            columnIndex: 2,
-            sortBy: { index: sortBy.index, direction: sortBy.direction },
-            onSort: (event, index, direction) => onSort(event, 'status', direction),
-          },
-        } as ThProps,
+    } as ThProps,
+  },
+  {
+    cell: t('helm-plugin~Status'),
+    props: {
+      modifier: 'nowrap' as const,
+      sort: {
+        columnIndex: 2,
+        sortBy: { index: sortBy.index, direction: sortBy.direction },
+        onSort: (event, index, direction) => onSort(event, 'status', direction),
       },
-      {
-        cell: t('Chart name'),
-        props: {
-          modifier: 'nowrap' as const,
-          sort: {
-            columnIndex: 3,
-            sortBy: { index: sortBy.index, direction: sortBy.direction },
-            onSort: (event, index, direction) => onSort(event, 'chartName', direction),
-          },
-        } as ThProps,
+    } as ThProps,
+  },
+  {
+    cell: t('helm-plugin~Chart name'),
+    props: {
+      modifier: 'nowrap' as const,
+      sort: {
+        columnIndex: 3,
+        sortBy: { index: sortBy.index, direction: sortBy.direction },
+        onSort: (event, index, direction) => onSort(event, 'chartName', direction),
       },
-      {
-        cell: t('Chart version'),
-        props: {
-          modifier: 'nowrap' as const,
-          sort: {
-            columnIndex: 4,
-            sortBy: { index: sortBy.index, direction: sortBy.direction },
-            onSort: (event, index, direction) => onSort(event, 'chartVersion', direction),
-          },
-        } as ThProps,
+    } as ThProps,
+  },
+  {
+    cell: t('helm-plugin~Chart version'),
+    props: {
+      modifier: 'nowrap' as const,
+      sort: {
+        columnIndex: 4,
+        sortBy: { index: sortBy.index, direction: sortBy.direction },
+        onSort: (event, index, direction) => onSort(event, 'chartVersion', direction),
       },
-      {
-        cell: t('App version'),
-        props: {
-          modifier: 'nowrap' as const,
-          sort: {
-            columnIndex: 5,
-            sortBy: { index: sortBy.index, direction: sortBy.direction },
-            onSort: (event, index, direction) => onSort(event, 'appVersion', direction),
-          },
-        } as ThProps,
+    } as ThProps,
+  },
+  {
+    cell: t('helm-plugin~App version'),
+    props: {
+      modifier: 'nowrap' as const,
+      sort: {
+        columnIndex: 5,
+        sortBy: { index: sortBy.index, direction: sortBy.direction },
+        onSort: (event, index, direction) => onSort(event, 'appVersion', direction),
       },
-      {
-        cell: t('Description'),
-        props: {
-          modifier: 'nowrap' as const,
-        } as ThProps,
-      },
-      {
-        cell: '',
-        props: {} as ThProps,
-      },
-    ],
-    [t, sortBy, onSort],
-  );
-};
+    } as ThProps,
+  },
+  {
+    cell: t('helm-plugin~Description'),
+    props: {
+      modifier: 'nowrap' as const,
+    } as ThProps,
+  },
+  {
+    cell: '',
+    props: {} as ThProps,
+  },
+];
 
 export const getHelmReleaseHistoryRows = (
   releaseHistory: HelmRelease[],
