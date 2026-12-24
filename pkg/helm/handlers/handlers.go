@@ -410,8 +410,14 @@ func (h *helmHandlers) HandleIndexFile(user *auth.User, w http.ResponseWriter, r
 			return
 		}
 	}
+	var schemes []string
+	rawSchemes := r.URL.Query().Get("indexSchemes")
+	if rawSchemes != "" {
+		schemes = strings.Split(rawSchemes, ",")
+	}
+	repoName := r.URL.Query().Get("repo")
 
-	indexFile, err := proxy.IndexFile(onlyCompatible, r.URL.Query().Get("namespace"))
+	indexFile, err := proxy.IndexFile(onlyCompatible, r.URL.Query().Get("namespace"), schemes, repoName)
 
 	if err != nil {
 		serverutils.SendResponse(w, http.StatusInternalServerError, serverutils.ApiError{Err: fmt.Sprintf("Failed to get index file: %v", err)})

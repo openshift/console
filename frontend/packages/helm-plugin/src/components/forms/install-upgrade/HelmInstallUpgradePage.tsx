@@ -70,6 +70,18 @@ const HelmInstallUpgradePage: FC = () => {
   const helmAction: HelmActionType = initialChartURL
     ? HelmActionType.Create
     : HelmActionType.Upgrade;
+  const handleVersionChange = useCallback(
+    (chart: HelmChart) => {
+      setChartName(chart?.metadata.name ?? '');
+      setChartVersion(chart?.metadata.version ?? '');
+      setAppVersion(chart?.metadata.appVersion ?? '');
+      setChartReadme(getChartReadme(chart));
+      setChartHasValues(!!getChartValuesYAML(chart) || !!initialYamlData);
+      setChartData(chart);
+      setChartError(null);
+    },
+    [initialYamlData],
+  );
 
   const config = useMemo<HelmActionConfigType>(
     () =>
@@ -109,8 +121,8 @@ const HelmInstallUpgradePage: FC = () => {
       setInitialYamlData(valuesYAML);
       setInitialFormData(valuesJSON);
       setInitialFormSchema(valuesSchema);
-      setChartName(chart?.metadata.name);
-      setChartVersion(chart?.metadata.version);
+      setChartName(chart?.metadata.name ?? '');
+      setChartVersion(chart?.metadata.version ?? '');
       setAppVersion(chart?.metadata.appVersion);
       setChartReadme(getChartReadme(chart));
       setChartHasValues(!!valuesYAML);
@@ -126,12 +138,17 @@ const HelmInstallUpgradePage: FC = () => {
   }, [config.helmReleaseApi, helmAction]);
 
   const isURLInstall = chartData?.metadata?.annotations?.installation === 'url_install';
+  // Upgrade has no chartURL query param; reuse the release annotation so the
+  // version dropdown can match the chart to its repository for OCI full versions.
+  const resolvedChartURL = initialChartURL || chartData?.metadata?.annotations?.chart_url || '';
 
   const initialValues: HelmInstallUpgradeFormData = {
     releaseName: initialReleaseName || helmChartName || '',
-    chartURL: initialChartURL,
+    chartURL: resolvedChartURL,
     chartIndexEntry: indexEntry,
-    chartName,
+    // Fall back to the catalog query param so the version dropdown can resolve
+    // index entries even if the initial chart fetch fails (e.g. bad OCI tag).
+    chartName: chartName || helmChartName || '',
     chartRepoName: helmChartRepoName || '',
     appVersion,
     chartVersion,
@@ -265,7 +282,7 @@ const HelmInstallUpgradePage: FC = () => {
             chartHasValues={chartHasValues}
             chartMetaDescription={chartMetaDescription}
             helmActionConfig={config}
-            onVersionChange={setChartData}
+            onVersionChange={handleVersionChange}
             chartError={chartError}
             namespace={namespace}
             chartIndexEntry={indexEntry}

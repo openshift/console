@@ -180,7 +180,7 @@ type fakeProxy struct {
 	namespace      string
 }
 
-func (p fakeProxy) IndexFile(onlyCompatible bool, namespace string) (*repo.IndexFile, error) {
+func (p fakeProxy) IndexFile(onlyCompatible bool, namespace string, indexSchemes []string, repoName string) (*repo.IndexFile, error) {
 	if onlyCompatible != p.onlyCompatible {
 		p.testContext.Errorf("Expected compatible flag is %t received %t", p.onlyCompatible, onlyCompatible)
 	}

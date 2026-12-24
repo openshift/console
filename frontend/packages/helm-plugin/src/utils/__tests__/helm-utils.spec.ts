@@ -30,6 +30,40 @@ import {
   mergeHelmValuesOnChartVersionChange,
 } from '../helm-utils';
 
+jest.mock('@console/internal/module/k8s', () => ({
+  modelFor: jest.fn((ref: string) => {
+    const kind = String(ref).includes('~') ? String(ref).split('~').pop() : ref;
+    const labelPluralByKind: Record<string, string> = {
+      StatefulSet: 'statefulSets',
+      DaemonSet: 'daemonSets',
+      DeploymentConfig: 'deploymentConfigs',
+      Deployment: 'deployments',
+      ServiceAccount: 'serviceAccounts',
+      ConfigMap: 'configMaps',
+      Secret: 'secrets',
+      Service: 'services',
+    };
+    return { labelPlural: labelPluralByKind[kind as string] ?? `${String(kind).toLowerCase()}s` };
+  }),
+  referenceFor: jest.fn((resource: { kind?: string }) => resource.kind),
+}));
+
+jest.mock('@console/shared/src/utils/resource-utils', () => ({
+  WORKLOAD_TYPES: [
+    'deployments',
+    'deploymentConfigs',
+    'daemonSets',
+    'statefulSets',
+    'jobs',
+    'cronJobs',
+    'pods',
+  ],
+}));
+
+jest.mock('@console/shared/src/utils/console-fetch', () => ({
+  coFetchJSON: jest.fn(),
+}));
+
 describe('Helm releases Utils', () => {
   it('should return deployed or failed status for a helm release', () => {
     const release = mockHelmReleases[0];
@@ -113,6 +147,76 @@ describe('Helm releases Utils', () => {
       '1.0.2--Red Hat Helm Repo': '1.0.2 (Provided by Red Hat Helm Repo)',
       '1.0.3--IBM Helm Repo': '1.0.3 / App version 3.12 (Provided by IBM Helm Repo)',
     });
+  });
+
+  it('should list chart versions in descending semver order', () => {
+    const chartData = [
+      {
+        version: '1.0.0',
+        repoName: 'oci-repo',
+        urls: ['oci://example.com/charts/mychart:1.0.0'],
+        name: 'mychart',
+        apiVersion: 'v2',
+      },
+      {
+        version: '1.10.0',
+        repoName: 'oci-repo',
+        urls: ['oci://example.com/charts/mychart:1.10.0'],
+        name: 'mychart',
+        apiVersion: 'v2',
+      },
+      {
+        version: '2.0.0',
+        repoName: 'oci-repo',
+        urls: ['oci://example.com/charts/mychart:2.0.0'],
+        name: 'mychart',
+        apiVersion: 'v2',
+      },
+    ] as HelmChartMetaData[];
+    expect(Object.keys(getChartVersions(chartData, t))).toEqual([
+      '2.0.0--oci-repo',
+      '1.10.0--oci-repo',
+      '1.0.0--oci-repo',
+    ]);
+  });
+
+  it('should list valid semver versions before invalid ones', () => {
+    const chartData = [
+      {
+        version: 'zzz',
+        repoName: 'oci-repo',
+        urls: ['oci://example.com/charts/mychart:zzz'],
+        name: 'mychart',
+        apiVersion: 'v2',
+      },
+      {
+        version: '1.0.0',
+        repoName: 'oci-repo',
+        urls: ['oci://example.com/charts/mychart:1.0.0'],
+        name: 'mychart',
+        apiVersion: 'v2',
+      },
+      {
+        version: 'latest',
+        repoName: 'oci-repo',
+        urls: ['oci://example.com/charts/mychart:latest'],
+        name: 'mychart',
+        apiVersion: 'v2',
+      },
+      {
+        version: '2.0.0',
+        repoName: 'oci-repo',
+        urls: ['oci://example.com/charts/mychart:2.0.0'],
+        name: 'mychart',
+        apiVersion: 'v2',
+      },
+    ] as HelmChartMetaData[];
+    expect(Object.keys(getChartVersions(chartData, t))).toEqual([
+      '2.0.0--oci-repo',
+      '1.0.0--oci-repo',
+      'zzz--oci-repo',
+      'latest--oci-repo',
+    ]);
   });
 
   it('should exclude chart entries with null urls from chart versions', () => {
