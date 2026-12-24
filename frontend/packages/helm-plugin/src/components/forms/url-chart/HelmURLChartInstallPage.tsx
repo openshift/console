@@ -26,17 +26,11 @@ import {
 } from '../../../utils/helm-utils';
 import HelmChartMetaDescription from '../install-upgrade/HelmChartMetaDescription';
 import { getHelmChartURLValidationSchema } from './helm-oci-validation-utils';
+import { getFullChartURL } from './helm-url-chart-utils';
 import HelmURLChartForm from './HelmURLChartForm';
 import HelmURLInstallForm from './HelmURLInstallForm';
 import type { HelmURLChartFormData, HelmURLInstallFormData } from './types';
 import { WizardStep } from './types';
-
-// Only OCI refs use tag (chart:version); HTTP/HTTPS chart URLs (.tgz) must not have :version appended
-const getFullChartURL = (chartURL: string, chartVersion: string): string => {
-  if (!chartVersion || !/^oci:\/\//i.test(chartURL)) return chartURL;
-  const base = chartURL.replace(/:[^/]+$/, '');
-  return `${base}:${chartVersion}`;
-};
 
 const HelmURLChartInstallPage: FunctionComponent = () => {
   const params = useParams();

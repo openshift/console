@@ -49,6 +49,8 @@ var (
 	hostPort    = `(?:` + hostName + `|` + ipv6Literal + `)(?::\d+)?`
 	ociURLRe    = regexp.MustCompile(`(?i)^oci://` + hostPort)
 	httpURLRe   = regexp.MustCompile(`(?i)^https?://` + hostPort + `/.+\.(?:tar\.gz|tgz)$`)
+	// OCI content digest: algorithm:encoded (e.g. sha256:<64 hex>).
+	ociDigestRe = regexp.MustCompile(`^[a-z0-9]+(?:[+._-][a-z0-9]+)*:[a-zA-Z0-9=_-]+$`)
 )
 
 const (
@@ -84,10 +86,51 @@ func extractURL(raw string) string {
 	return u.String()
 }
 
-// chartVersionFromURL extracts the chart version from a chart URL.
-// For OCI URLs the version is the tag after the last ':' in the path:
+// isOCIDigest reports whether s looks like an OCI content digest (algorithm:encoded).
+func isOCIDigest(s string) bool {
+	return ociDigestRe.MatchString(strings.TrimSpace(s))
+}
+
+// normalizeOCIURL collapses whitespace after '@' in digest refs
+// (e.g. oci://registry/chart@ sha256:abc → oci://registry/chart@sha256:abc).
+func normalizeOCIURL(raw string) string {
+	if !strings.HasPrefix(raw, "oci://") {
+		return raw
+	}
+	i := strings.LastIndex(raw, "@")
+	if i < 0 {
+		return raw
+	}
+	digest := strings.TrimSpace(raw[i+1:])
+	if !isOCIDigest(digest) {
+		return raw
+	}
+	return raw[:i] + "@" + digest
+}
+
+// stripOCIRef removes a trailing OCI tag (:version) or digest (@algo:hex) from a chart URL.
+// Optional whitespace after '@' is ignored (common when pasting digests).
+func stripOCIRef(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return raw
+	}
+	if i := strings.LastIndex(u.Path, "@"); i >= 0 {
+		u.Path = u.Path[:i]
+		return u.String()
+	}
+	if i := strings.LastIndex(u.Path, ":"); i >= 0 {
+		u.Path = u.Path[:i]
+		return u.String()
+	}
+	return raw
+}
+
+// chartVersionFromURL extracts the chart version or digest from a chart URL.
+// For OCI URLs the value is the digest after '@' or the tag after the last ':' in the path:
 //
 //	oci://registry/repo/chart:1.0.0 -> "1.0.0"
+//	oci://registry/repo/chart@sha256:abc... -> "sha256:abc..."
 //
 // For HTTP(S) archive URLs the version is parsed from the filename using the
 // Helm naming convention <name>-<version>.tgz (or .tar.gz):
@@ -103,12 +146,10 @@ func chartVersionFromURL(raw string) string {
 
 	switch u.Scheme {
 	case "oci":
-		// Digest refs (`@sha256`:...) should not extract a "version" (digests are content-addressed)
-		if strings.Contains(u.Path, "@") {
-			return ""
+		if i := strings.LastIndex(u.Path, "@"); i >= 0 {
+			return strings.TrimSpace(u.Path[i+1:])
 		}
-
-		// OCI ref tag is the segment after the last ':' in the path (host may be host/link:tag for version)
+		// OCI ref tag is the segment after the last ':' in the path
 		if i := strings.LastIndex(u.Path, ":"); i >= 0 {
 			return u.Path[i+1:]
 		}
@@ -356,6 +397,7 @@ func addAuthSecretAnnotation(ch *chart.Chart, secretName string) {
 // basicAuthSecretName names a Secret in ns containing username and password keys for registry auth.
 func InstallChartFromURL(ns, name, url string, vals map[string]interface{}, conf *action.Configuration, coreClient corev1client.CoreV1Interface, version, basicAuthSecretName string) (*kv1.Secret, error) {
 
+	url = normalizeOCIURL(url)
 	if !IsChartURLWellFormed(url) {
 		return nil, fmt.Errorf("invalid chart URL: %s, must be oci:// URL or http(s)://*.tgz", url)
 	}
@@ -382,12 +424,20 @@ func InstallChartFromURL(ns, name, url string, vals map[string]interface{}, conf
 	}
 
 	// Set version so LocateChart (and Helm OCI) resolve the correct chart tag; matches InstallChart behavior.
+	version = strings.TrimSpace(version)
 	if version == "" {
 		version = chartVersionFromURL(url)
 	}
-	// Remove version from OCI URLs as LocateChart will use chartPathOptions.Version to resolve tag.
 	if strings.HasPrefix(url, "oci://") {
-		url = strings.TrimSuffix(url, ":"+version)
+		if isOCIDigest(version) {
+			// Helm resolves digests from the OCI reference (@sha256:...), not ChartPathOptions.Version.
+			// Rebuild without whitespace that may appear after '@' when pasting digests.
+			url = stripOCIRef(url) + "@" + version
+			version = ""
+		} else if version != "" {
+			// Remove tag from OCI URLs; LocateChart uses ChartPathOptions.Version to resolve the tag.
+			url = strings.TrimSuffix(url, ":"+version)
+		}
 	}
 	cmd.ChartPathOptions.Version = version
 

@@ -19,6 +19,7 @@ func TestSanitizeChartErrorCollapsesHostProbes(t *testing.T) {
 		{"chart not found message", `chart not found: http://172.16.0.4/charts/a.tgz`},
 		{"redirect limit", `stopped after 10 redirects`},
 		{"manifest unknown", `manifest unknown`},
+		{"oras digest not found", `failed to perform "FetchReference" on source: registry-1.docker.io/bitnamicharts/airflow@sha256:abc: not found`},
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {

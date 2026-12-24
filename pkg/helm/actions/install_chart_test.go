@@ -635,6 +635,81 @@ func TestInstallChartFromURL(t *testing.T) {
 	}
 }
 
+func TestIsOCIDigest(t *testing.T) {
+	tests := []struct {
+		in   string
+		want bool
+	}{
+		{"sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789", true},
+		{"1.0.0", false},
+		{"1.0.0-rc.1", false},
+		{"latest", false},
+		{"", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.in, func(t *testing.T) {
+			require.Equal(t, tt.want, isOCIDigest(tt.in))
+		})
+	}
+}
+
+func TestChartVersionFromURL(t *testing.T) {
+	digest := "sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+	tests := []struct {
+		name string
+		url  string
+		want string
+	}{
+		{"OCI tag", "oci://registry.example.com/charts/mychart:1.0.0", "1.0.0"},
+		{"OCI digest", "oci://registry.example.com/charts/mychart@" + digest, digest},
+		{"OCI digest with space after @", "oci://registry.example.com/charts/mychart@ " + digest, digest},
+		{"OCI no ref", "oci://registry.example.com/charts/mychart", ""},
+		{"HTTPS tgz", "https://example.com/charts/mychart-1.2.3.tgz", "1.2.3"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.want, chartVersionFromURL(tt.url))
+		})
+	}
+}
+
+func TestNormalizeOCIURL(t *testing.T) {
+	digest := "sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{"space after @", "oci://registry.example.com/charts/mychart@ " + digest, "oci://registry.example.com/charts/mychart@" + digest},
+		{"already clean", "oci://registry.example.com/charts/mychart@" + digest, "oci://registry.example.com/charts/mychart@" + digest},
+		{"tag unchanged", "oci://registry.example.com/charts/mychart:1.0.0", "oci://registry.example.com/charts/mychart:1.0.0"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.want, normalizeOCIURL(tt.in))
+		})
+	}
+}
+
+func TestStripOCIRef(t *testing.T) {
+	digest := "sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{"tag", "oci://registry.example.com/charts/mychart:1.0.0", "oci://registry.example.com/charts/mychart"},
+		{"digest", "oci://registry.example.com/charts/mychart@" + digest, "oci://registry.example.com/charts/mychart"},
+		{"port and tag", "oci://registry.example.com:5000/charts/mychart:1.0.0", "oci://registry.example.com:5000/charts/mychart"},
+		{"bare", "oci://registry.example.com/charts/mychart", "oci://registry.example.com/charts/mychart"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.want, stripOCIRef(tt.in))
+		})
+	}
+}
+
 func TestIsChartURLWellFormed(t *testing.T) {
 	tests := []struct {
 		name  string
