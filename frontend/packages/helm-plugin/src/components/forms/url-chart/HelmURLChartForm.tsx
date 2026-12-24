@@ -11,6 +11,7 @@ import { FormFooter } from '@console/shared/src/components/form-utils/FormFooter
 import { FormHeader } from '@console/shared/src/components/form-utils/FormHeader';
 import { InputField } from '@console/shared/src/components/formik-fields/InputField';
 import { ResourceDropdownField } from '@console/shared/src/components/formik-fields/ResourceDropdownField';
+import { parseOCIChartRef } from './helm-url-chart-utils';
 import type { HelmURLChartFormData } from './types';
 import { useBasicAuthSecretDropdown, CREATE_SECRET_KEY } from './useBasicAuthSecretDropdown';
 import { useSecretResources } from './useSecretResources';
@@ -64,8 +65,8 @@ const HelmURLChartForm: FC<FormikProps<HelmURLChartFormData> & HelmURLChartFormP
     let chartVersion = '';
 
     if (scheme === 'oci:') {
-      // e.g. "mychart:1.0.0" -> name "mychart", version "1.0.0"
-      [chartName, chartVersion] = filename.split(':');
+      // e.g. "mychart:1.0.0" or "mychart@sha256:abc..." -> name + version/digest
+      ({ chartName, chartVersion } = parseOCIChartRef(filename));
     } else {
       // e.g. "exateapigator-0.1.0.tgz" -> name "exateapigator", version "0.1.0"
       const base = filename.replace(/\.(tgz|tar\.gz)$/, '');
@@ -131,8 +132,10 @@ const HelmURLChartForm: FC<FormikProps<HelmURLChartFormData> & HelmURLChartFormP
                 type={TextInputTypes.text}
                 name="chartVersion"
                 label={t('Chart version')}
-                helpText={t('The version of chart to install.')}
-                placeholder="1.0.0"
+                helpText={t(
+                  'Chart version tag or OCI digest (sha256:...); for example, 1.0.0 or sha256:abcdef...',
+                )}
+                placeholder="1.0.0 or sha256:..."
                 required
                 data-test="oci-chart-version"
               />
