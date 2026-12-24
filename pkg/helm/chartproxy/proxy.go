@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"slices"
 	"sort"
+	"sync"
 
 	"github.com/Masterminds/semver/v3"
 	chartutil "helm.sh/helm/v4/pkg/chart/v2/util"
@@ -26,7 +27,7 @@ type proxy struct {
 }
 
 type Proxy interface {
-	IndexFile(onlyCompatible bool, namespace string) (*repo.IndexFile, error)
+	IndexFile(onlyCompatible bool, namespace string, indexSchemes []string, repoName string) (*repo.IndexFile, error)
 }
 
 type RestConfigProvider func() (*rest.Config, error)
@@ -76,7 +77,13 @@ func New(k8sConfig RestConfigProvider, kubeVersionGetter version.KubeVersionGett
 	return p, nil
 }
 
-func (p *proxy) IndexFile(onlyCompatible bool, namespace string) (*repo.IndexFile, error) {
+type indexRepoResult struct {
+	repo    *helmRepo
+	idxFile *repo.IndexFile
+	err     error
+}
+
+func (p *proxy) IndexFile(onlyCompatible bool, namespace string, indexSchemes []string, repoName string) (*repo.IndexFile, error) {
 	helmRepos, configErrors, err := p.helmRepoGetter.List(namespace)
 	if err != nil {
 		return nil, err
@@ -85,63 +92,92 @@ func (p *proxy) IndexFile(onlyCompatible bool, namespace string) (*repo.IndexFil
 	invalidRepos := slices.Clone(configErrors)
 	indexFile := repo.NewIndexFile()
 	var delKeys []string = make([]string, 0, 20)
+
+	var toFetch []*helmRepo
 	for _, helmRepo := range helmRepos {
-		overwrites := helmRepo.OverwrittenRepoName()
-		if !helmRepo.Disabled {
-			idxFile, err := helmRepo.IndexFile()
-			if err != nil {
-				invalidRepos = append(invalidRepos, InvalidRepo{Name: helmRepo.Name, Error: err.Error()})
-				klog.Errorf("Error retrieving index file for %v: %v", helmRepo, err)
-				continue
+		if helmRepo.URL == nil || (len(indexSchemes) > 0 && !slices.Contains(indexSchemes, helmRepo.URL.Scheme)) {
+			continue
+		}
+		if repoName != "" && helmRepo.Name != repoName {
+			continue
+		}
+		if helmRepo.Disabled {
+			continue
+		}
+		toFetch = append(toFetch, helmRepo)
+	}
+
+	// Scoped ?repo= fetches need the full OCI tag list for the version dropdown;
+	// catalog merges use the fast OCI path (one tag page / one version).
+	fullVersions := repoName != ""
+	results := make([]indexRepoResult, len(toFetch))
+	var wg sync.WaitGroup
+	for i, hr := range toFetch {
+		wg.Add(1)
+		go func(i int, hr *helmRepo) {
+			defer wg.Done()
+			idxFile, err := hr.IndexFile(fullVersions)
+			results[i] = indexRepoResult{repo: hr, idxFile: idxFile, err: err}
+		}(i, hr)
+	}
+	wg.Wait()
+
+	for _, result := range results {
+		hr := result.repo
+		if result.err != nil {
+			invalidRepos = append(invalidRepos, InvalidRepo{Name: hr.Name, Error: result.err.Error()})
+			klog.Errorf("Error retrieving index file for %v: %v", hr, result.err)
+			continue
+		}
+		idxFile := result.idxFile
+		overwrites := hr.OverwrittenRepoName()
+
+		for key, entries := range idxFile.Entries {
+			for i := len(entries) - 1; i >= 0; i-- {
+				if entries[i] == nil || entries[i].Metadata == nil {
+					klog.Warningf("Helm chart %v from repository %v has an invalid entry at index %v", key, hr.Name, i)
+					entries = append(entries[:i], entries[i+1:]...)
+					continue
+				}
+				if entries[i].Type == "library" {
+					entries = append(entries[:i], entries[i+1:]...)
+					continue
+				}
+				if onlyCompatible && entries[i].Metadata.KubeVersion != "" && p.kubeVersion != "" {
+					if !chartutil.IsCompatibleRange(entries[i].Metadata.KubeVersion, p.kubeVersion) {
+						entries = append(entries[:i], entries[i+1:]...)
+					}
+				}
 			}
+			if len(entries) > 0 {
+				if overwrites != "" {
+					// Adding potential duplicates to the list
+					delKeys = append(delKeys, entries[0].Name+"--"+overwrites)
+				}
 
-			for key, entries := range idxFile.Entries {
-				for i := len(entries) - 1; i >= 0; i-- {
-					if entries[i] == nil || entries[i].Metadata == nil {
-						klog.Warningf("Helm chart %v from repository %v has an invalid entry at index %v", key, helmRepo.Name, i)
-						entries = append(entries[:i], entries[i+1:]...)
-						continue
-					}
-					if entries[i].Type == "library" {
-						entries = append(entries[:i], entries[i+1:]...)
-						continue
-					}
-					if onlyCompatible && entries[i].Metadata.KubeVersion != "" && p.kubeVersion != "" {
-						if !chartutil.IsCompatibleRange(entries[i].Metadata.KubeVersion, p.kubeVersion) {
-							entries = append(entries[:i], entries[i+1:]...)
+				if hr.URL != nil && hr.URL.Scheme == "oci" {
+					// OCI tag listing is unordered; greatest version first.
+					sort.SliceStable(entries, func(i, j int) bool {
+						vi, erri := semver.NewVersion(entries[i].Version)
+						vj, errj := semver.NewVersion(entries[j].Version)
+						switch {
+						case erri != nil && errj != nil:
+							return entries[i].Version > entries[j].Version
+						case erri != nil:
+							return false
+						case errj != nil:
+							return true
+						default:
+							return vi.GreaterThan(vj)
 						}
-					}
+					})
+				} else {
+					sort.Slice(entries, func(i, j int) bool {
+						return entries[i].Version < entries[j].Version
+					})
 				}
-				if len(entries) > 0 {
-					if overwrites != "" {
-						// Adding potential duplicates to the list
-						delKeys = append(delKeys, entries[0].Name+"--"+overwrites)
-					}
 
-					if helmRepo.URL != nil && helmRepo.URL.Scheme == "oci" {
-						// OCI tag listing is unordered; greatest version first.
-						sort.SliceStable(entries, func(i, j int) bool {
-							vi, erri := semver.NewVersion(entries[i].Version)
-							vj, errj := semver.NewVersion(entries[j].Version)
-							switch {
-							case erri != nil && errj != nil:
-								return entries[i].Version > entries[j].Version
-							case erri != nil:
-								return false
-							case errj != nil:
-								return true
-							default:
-								return vi.GreaterThan(vj)
-							}
-						})
-					} else {
-						sort.Slice(entries, func(i, j int) bool {
-							return entries[i].Version < entries[j].Version
-						})
-					}
-
-					indexFile.Entries[key+"--"+helmRepo.Name] = entries
-				}
+				indexFile.Entries[key+"--"+hr.Name] = entries
 			}
 		}
 	}

@@ -137,6 +137,7 @@ export const getChartEntriesByName = (
       chartEntries?.[indexEntry]?.map((e) => ({
         ...e,
         repoName: chartRepositoryTitle,
+        indexEntry,
       })) ?? []
     );
   }
@@ -153,7 +154,7 @@ export const getChartEntriesByName = (
             chart?.annotations?.[CHART_NAME_ANNOTATION] === annotatedName &&
             chart?.annotations?.[PROVIDER_NAME_ANNOTATION] === providerName)
         ) {
-          acc.push({ ...chart, repoName: chartRepositoryTitle });
+          acc.push({ ...chart, repoName: chartRepositoryTitle, indexEntry: key });
         }
       });
       return acc;
@@ -182,10 +183,18 @@ export const concatVersions = (
 };
 
 export const getChartVersions = (chartEntries: HelmChartMetaData[], t: TFunction) => {
-  // Sort versions descending (greatest first).
+  // Sort versions descending (greatest first); invalid semver after all valid ones.
   const sortedEntries = [...chartEntries].sort((a, b) => {
-    if (valid(a.version) && valid(b.version)) {
+    const aValid = !!valid(a.version);
+    const bValid = !!valid(b.version);
+    if (aValid && bValid) {
       return rcompare(a.version, b.version);
+    }
+    if (aValid) {
+      return -1;
+    }
+    if (bValid) {
+      return 1;
     }
     return (b.version || '').localeCompare(a.version || '');
   });

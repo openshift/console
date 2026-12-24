@@ -130,7 +130,7 @@ func getChartInfoFromChartUrl(
 		return nil, fmt.Errorf("error parsing chart URL: %v", err)
 	}
 	for _, repository := range repositories {
-		idx, err := repository.IndexFile()
+		idx, err := repository.IndexFile(true)
 		if err != nil {
 			return nil, fmt.Errorf("error producing the index file of repository %q in namespace %q: %w", repository.Name, repository.Namespace, err)
 		}

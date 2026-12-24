@@ -15,8 +15,10 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
+	"oras.land/oras-go/v2/errdef"
 	"oras.land/oras-go/v2/registry/remote"
 	"oras.land/oras-go/v2/registry/remote/auth"
 	"sigs.k8s.io/yaml"
@@ -40,19 +42,24 @@ import (
 )
 
 const (
-	configNamespace    = "openshift-config"
-	warning            = "console-warning"
-	ErrorMessage       = "The following repositories seem to be invalid or unreachable: "
-	maxIndexFileSize   = 10 << 20         // 10 MB
-	maxOCIBlobSize     = 1 << 20          // 1 MB
-	maxOCIPullTotal    = 2 << 20          // 2 MB
-	ociTagListTimeout  = 30 * time.Second // whole list, all pages
-	ociTagListPageSize = 100              // `n` on each tags/list request
-	ociTagListMaxPages = 20               // hard stop; ORAS returns ErrTooManyPages
-	svVersionCore      = `\d+\.\d+\.\d+`
-	svId               = `[a-zA-Z0-9-]+`
-	svPrereleaseOpt    = `(?:-` + svId + `(?:\.` + svId + `)*)?`
-	svBuildOpt         = `(?:\+` + svId + `(?:\.` + svId + `)*)?`
+	configNamespace     = "openshift-config"
+	warning             = "console-warning"
+	ErrorMessage        = "The following repositories seem to be invalid or unreachable: "
+	maxIndexFileSize    = 10 << 20         // 10 MB
+	maxOCIBlobSize      = 1 << 20          // 1 MB
+	maxOCIPullTotal     = 2 << 20          // 2 MB
+	ociTagListTimeout         = 30 * time.Second // whole list, all pages (version dropdown)
+	ociTagListPageSize        = 100              // `n` on each tags/list request
+	ociTagListMaxPages        = 20               // hard stop for full version listing
+	ociCatalogTagListMaxPages = 1                // catalog only needs a tile; one page is enough to pull metadata
+	ociIndexMaxVersions       = 50               // newest installable tags for version dropdown
+	ociCatalogMaxVersions     = 1                // catalog index carries a single version entry
+	ociIndexCacheTTL          = 5 * time.Minute  // reuse OCI synthetic index between loads
+	ociIndexHTTPTimeout       = 30 * time.Second // Docker Hub tag pages often exceed a 5s client timeout
+	svVersionCore       = `\d+\.\d+\.\d+`
+	svId                = `[a-zA-Z0-9-]+`
+	svPrereleaseOpt     = `(?:-` + svId + `(?:\.` + svId + `)*)?`
+	svBuildOpt          = `(?:\+` + svId + `(?:\.` + svId + `)*)?`
 )
 
 var (
@@ -129,7 +136,7 @@ func ociHTTPClient(tlsConfig *tls.Config) (*http.Client, error) {
 	return newHTTPClient(tlsConfig, false)
 }
 
-func listOCISemVerTags(ctx context.Context, ociRef string, httpClient *http.Client, plainHTTP bool) ([]string, error) {
+func listOCISemVerTags(ctx context.Context, ociRef string, httpClient *http.Client, plainHTTP bool, maxPages int) ([]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, ociTagListTimeout)
 	defer cancel()
 	repository, err := remote.NewRepository(ociRef)
@@ -139,7 +146,10 @@ func listOCISemVerTags(ctx context.Context, ociRef string, httpClient *http.Clie
 	repository.Client = &auth.Client{Client: httpClient}
 	repository.PlainHTTP = plainHTTP
 	repository.TagListPageSize = ociTagListPageSize
-	repository.TagListMaxPages = ociTagListMaxPages
+	if maxPages <= 0 {
+		maxPages = ociTagListMaxPages
+	}
+	repository.TagListMaxPages = maxPages
 
 	var semVerTags []*semver.Version
 
@@ -152,7 +162,9 @@ func listOCISemVerTags(ctx context.Context, ociRef string, httpClient *http.Clie
 		}
 		return nil
 	})
-	if err != nil {
+	// Page cap is a safety bound, not a hard failure: keep tags already collected
+	// so large repos (e.g. Bitnami) still produce an index.
+	if err != nil && !(errors.Is(err, errdef.ErrTooManyPages) && len(semVerTags) > 0) {
 		return nil, fmt.Errorf("failed to list tags for OCI reference %s: %v", ociRef, err)
 	}
 	sort.Sort(sort.Reverse(semver.Collection(semVerTags)))
@@ -161,6 +173,50 @@ func listOCISemVerTags(ctx context.Context, ociRef string, httpClient *http.Clie
 		out[i] = tv.String()
 	}
 	return out, nil
+}
+
+type ociIndexCacheEntry struct {
+	index *repo.IndexFile
+	err   error
+	at    time.Time
+}
+
+var ociIndexCache sync.Map // key: repository URL string
+
+func cloneIndexFile(src *repo.IndexFile) *repo.IndexFile {
+	if src == nil {
+		return nil
+	}
+	out := repo.NewIndexFile()
+	out.APIVersion = src.APIVersion
+	out.Generated = src.Generated
+	for k, vers := range src.Entries {
+		cp := make(repo.ChartVersions, len(vers))
+		copy(cp, vers)
+		out.Entries[k] = cp
+	}
+	return out
+}
+
+func loadCachedOCIIndex(key string) (*repo.IndexFile, error, bool) {
+	v, ok := ociIndexCache.Load(key)
+	if !ok {
+		return nil, nil, false
+	}
+	entry, ok := v.(ociIndexCacheEntry)
+	if !ok || time.Since(entry.at) >= ociIndexCacheTTL {
+		ociIndexCache.Delete(key)
+		return nil, nil, false
+	}
+	return cloneIndexFile(entry.index), entry.err, true
+}
+
+func storeCachedOCIIndex(key string, index *repo.IndexFile, err error) {
+	ociIndexCache.Store(key, ociIndexCacheEntry{
+		index: cloneIndexFile(index),
+		err:   err,
+		at:    time.Now(),
+	})
 }
 
 func newHTTPClient(tlsConfig *tls.Config, requireIndexRedirect bool) (*http.Client, error) {
@@ -213,6 +269,15 @@ func (hr helmRepo) OverwrittenRepoName() string {
 	}
 	return ""
 }
+
+// limitOCIIndexVersions keeps the newest-first installable tag list bounded.
+func limitOCIIndexVersions(tags []string, max int) []string {
+	if max <= 0 || len(tags) <= max {
+		return tags
+	}
+	return tags[:max]
+}
+
 func isInstallableOCIChartTag(tag string) bool {
 	if tag == "" || tag[0] < '0' || tag[0] > '9' {
 		return false
@@ -247,22 +312,55 @@ func indexFileURL(repoURL *url.URL) string {
 	return u.String()
 }
 
-func getIndexFile(hr helmRepo) (*repo.IndexFile, error) {
+// logOCIIndexError logs a sanitized OCI index failure keyed by repository name
+// so signed CDN query params and raw registry URLs never appear in logs.
+func logOCIIndexError(repoName, action string, err error) {
+	klog.V(4).Infof("%s for repository %q: %v", action, repoName, fetcherr.SanitizeOCIIndexError(err))
+}
+
+// getIndexFile builds a synthetic Helm index for an OCI chart repository.
+// fullVersions=false is the catalog path: one tag-list page and one version entry
+// so tiles appear quickly. fullVersions=true is the version-dropdown path (?repo=).
+func getIndexFile(hr helmRepo, fullVersions bool) (*repo.IndexFile, error) {
+	cacheKey := ""
+	if hr.URL != nil {
+		cacheKey = hr.URL.String()
+		if fullVersions {
+			cacheKey += "#full"
+		} else {
+			cacheKey += "#catalog"
+		}
+		if index, err, ok := loadCachedOCIIndex(cacheKey); ok {
+			return index, err
+		}
+	}
+
 	ociRef := strings.TrimPrefix(hr.URL.String(), "oci://")
 	httpClient, err := hr.httpClient()
 	if err != nil {
 		return nil, err
 	}
-	httpClient.Timeout = 5 * time.Second
+	// Tag listing for public OCI repos (Bitnami/Docker Hub) needs more than 5s per page.
+	httpClient.Timeout = ociIndexHTTPTimeout
 	regClient, err := registry.NewClient(registry.ClientOptHTTPClient(httpClient))
 	if err != nil {
-		klog.V(4).Infof("failed to create registry client: %v", err)
-		return nil, fetcherr.SanitizeOCIIndexError(err)
+		logOCIIndexError(hr.Name, "failed to create registry client", err)
+		serr := fetcherr.SanitizeOCIIndexError(err)
+		storeCachedOCIIndex(cacheKey, nil, serr)
+		return nil, serr
 	}
-	tags, err := listOCISemVerTags(context.Background(), ociRef, httpClient, false)
+	maxPages := ociCatalogTagListMaxPages
+	maxVersions := ociCatalogMaxVersions
+	if fullVersions {
+		maxPages = ociTagListMaxPages
+		maxVersions = ociIndexMaxVersions
+	}
+	tags, err := listOCISemVerTags(context.Background(), ociRef, httpClient, false, maxPages)
 	if err != nil {
-		klog.V(4).Infof("failed to list tags: %v", err)
-		return nil, fetcherr.SanitizeOCIIndexError(err)
+		logOCIIndexError(hr.Name, "failed to list tags", err)
+		serr := fetcherr.SanitizeOCIIndexError(err)
+		storeCachedOCIIndex(cacheKey, nil, serr)
+		return nil, serr
 	}
 	chartTags := make([]string, 0, len(tags))
 	for _, tag := range tags {
@@ -271,11 +369,14 @@ func getIndexFile(hr helmRepo) (*repo.IndexFile, error) {
 		}
 	}
 	if len(chartTags) == 0 {
-		klog.V(4).Infof("no versions found for registry artifact %s", ociRef)
+		klog.V(4).Infof("no versions found for repository %q", hr.Name)
+		storeCachedOCIIndex(cacheKey, nil, fetcherr.ErrIndexFileNotFound)
 		return nil, fetcherr.ErrIndexFileNotFound
 	}
+	chartTags = limitOCIIndexVersions(chartTags, maxVersions)
 	latest := chartTags[0]
 	genericClient := registry.NewGenericClient(regClient)
+	var totalMu sync.Mutex
 	var total int64 = 0 // Track total size of blobs pulled.
 	pullResult, err := genericClient.PullGeneric(ociRef+":"+latest, registry.GenericPullOptions{
 		// Same allowlist shape as Helm Pull (index/manifest/config); chart layer omitted - not needed for indexing.
@@ -285,9 +386,14 @@ func getIndexFile(hr helmRepo) (*repo.IndexFile, error) {
 			registry.ConfigMediaType,
 		},
 		PreCopy: func(_ context.Context, desc ocispec.Descriptor) error {
+			if desc.MediaType != ocispec.MediaTypeImageIndex && desc.MediaType != ocispec.MediaTypeImageManifest && desc.MediaType != registry.ConfigMediaType {
+				return nil
+			}
 			if desc.Size < 0 || desc.Size > maxOCIBlobSize {
 				return fmt.Errorf("blob size %d is out of range", desc.Size)
 			}
+			totalMu.Lock()
+			defer totalMu.Unlock()
 			if total+desc.Size > maxOCIPullTotal {
 				return fmt.Errorf("total size of blobs pulled %d is greater than maxOCIPullTotal %d", total+desc.Size, maxOCIPullTotal)
 			}
@@ -296,8 +402,10 @@ func getIndexFile(hr helmRepo) (*repo.IndexFile, error) {
 		},
 	})
 	if err != nil {
-		klog.V(4).Infof("failed to pull registry artifact %s: %v", ociRef, err)
-		return nil, fetcherr.SanitizeOCIIndexError(err)
+		logOCIIndexError(hr.Name, "failed to pull registry artifact", err)
+		serr := fetcherr.SanitizeOCIIndexError(err)
+		storeCachedOCIIndex(cacheKey, nil, serr)
+		return nil, serr
 	}
 
 	var configDescriptor *ocispec.Descriptor
@@ -308,18 +416,21 @@ func getIndexFile(hr helmRepo) (*repo.IndexFile, error) {
 		}
 	}
 	if configDescriptor == nil {
-		klog.V(4).Infof("OCI artifact %s has no helm config", ociRef)
+		klog.V(4).Infof("OCI artifact for repository %q has no helm config", hr.Name)
+		storeCachedOCIIndex(cacheKey, nil, fetcherr.ErrIndexNotOCI)
 		return nil, fetcherr.ErrIndexNotOCI
 	}
 	configData, err := genericClient.GetDescriptorData(pullResult.MemoryStore, *configDescriptor)
 	if err != nil {
-		klog.V(4).Infof("failed to get config data for OCI artifact %s: %v", ociRef, err)
+		logOCIIndexError(hr.Name, "failed to get config data", err)
+		storeCachedOCIIndex(cacheKey, nil, fetcherr.ErrIndexNotOCI)
 		return nil, fetcherr.ErrIndexNotOCI
 	}
 
 	var meta chart.Metadata
 	if err := json.Unmarshal(configData, &meta); err != nil {
-		klog.V(4).Infof("failed to parse helm config for OCI artifact %s: %v", ociRef, err)
+		logOCIIndexError(hr.Name, "failed to parse helm config", err)
+		storeCachedOCIIndex(cacheKey, nil, fetcherr.ErrIndexNotOCI)
 		return nil, fetcherr.ErrIndexNotOCI
 	}
 
@@ -340,20 +451,24 @@ func getIndexFile(hr helmRepo) (*repo.IndexFile, error) {
 			URLs:     []string{chartURL},
 		})
 	}
-	return &repo.IndexFile{
+	index := &repo.IndexFile{
 		APIVersion: "v1",
 		Entries:    map[string]repo.ChartVersions{chartName: versions},
-	}, nil
+	}
+	storeCachedOCIIndex(cacheKey, index, nil)
+	return cloneIndexFile(index), nil
 }
 
-func (hr helmRepo) IndexFile() (*repo.IndexFile, error) {
+// IndexFile returns the repository index. For OCI repos, fullVersions requests
+// the fuller tag list used by the version dropdown; false is the fast catalog path.
+func (hr helmRepo) IndexFile(fullVersions bool) (*repo.IndexFile, error) {
 	var indexFile repo.IndexFile
 	httpClient, err := hr.httpClient()
 	if err != nil {
 		return nil, err
 	}
 	if hr.URL.Scheme == "oci" {
-		return getIndexFile(hr)
+		return getIndexFile(hr, fullVersions)
 	}
 	indexURL := indexFileURL(hr.URL)
 	httpClient.Timeout = time.Duration(5 * time.Second)

@@ -180,6 +180,45 @@ describe('Helm releases Utils', () => {
     ]);
   });
 
+  it('should list valid semver versions before invalid ones', () => {
+    const chartData = [
+      {
+        version: 'zzz',
+        repoName: 'oci-repo',
+        urls: ['oci://example.com/charts/mychart:zzz'],
+        name: 'mychart',
+        apiVersion: 'v2',
+      },
+      {
+        version: '1.0.0',
+        repoName: 'oci-repo',
+        urls: ['oci://example.com/charts/mychart:1.0.0'],
+        name: 'mychart',
+        apiVersion: 'v2',
+      },
+      {
+        version: 'latest',
+        repoName: 'oci-repo',
+        urls: ['oci://example.com/charts/mychart:latest'],
+        name: 'mychart',
+        apiVersion: 'v2',
+      },
+      {
+        version: '2.0.0',
+        repoName: 'oci-repo',
+        urls: ['oci://example.com/charts/mychart:2.0.0'],
+        name: 'mychart',
+        apiVersion: 'v2',
+      },
+    ] as HelmChartMetaData[];
+    expect(Object.keys(getChartVersions(chartData, t))).toEqual([
+      '2.0.0--oci-repo',
+      '1.0.0--oci-repo',
+      'zzz--oci-repo',
+      'latest--oci-repo',
+    ]);
+  });
+
   it('should exclude chart entries with null urls from chart versions', () => {
     const chartData = [
       {

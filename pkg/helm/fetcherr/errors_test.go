@@ -129,7 +129,7 @@ func TestSanitizeOCIIndexErrorAuthenticationOmitsUpstream(t *testing.T) {
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
-			err := sanitizeOCIIndexError(errors.New(tt.msg))
+			err := SanitizeOCIIndexError(errors.New(tt.msg))
 			if err != ErrIndexFileNotFound {
 				t.Fatalf("got %v, want ErrIndexFileNotFound", err)
 			}
@@ -142,7 +142,7 @@ func TestSanitizeOCIIndexErrorAuthenticationOmitsUpstream(t *testing.T) {
 
 func TestSanitizeOCIIndexErrorAuthOmitUpstream(t *testing.T) {
 	msg := `Get "https://registry.internal/v2/charts/mychart/tags/list": unexpected status code 401 Unauthorized: SECRET_PAYLOAD`
-	err := sanitizeOCIIndexError(errors.New(msg))
+	err := SanitizeOCIIndexError(errors.New(msg))
 	if err != ErrIndexAuthentication {
 		t.Fatalf("got %v, want ErrIndexAuthentication", err)
 	}
@@ -150,7 +150,7 @@ func TestSanitizeOCIIndexErrorAuthOmitUpstream(t *testing.T) {
 		t.Fatalf("leaked upstream: %v", err)
 	}
 	msg = "failed to parse helm config: SECRET_PAYLOAD"
-	err = sanitizeOCIIndexError(errors.New(msg))
+	err = SanitizeOCIIndexError(errors.New(msg))
 	if err != ErrIndexNotOCI {
 		t.Fatalf("got %v, want ErrIndexNotOCI", err)
 	}

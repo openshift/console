@@ -138,10 +138,13 @@ const HelmInstallUpgradePage: FC = () => {
   }, [config.helmReleaseApi, helmAction]);
 
   const isURLInstall = chartData?.metadata?.annotations?.installation === 'url_install';
+  // Upgrade has no chartURL query param; reuse the release annotation so the
+  // version dropdown can match the chart to its repository for OCI full versions.
+  const resolvedChartURL = initialChartURL || chartData?.metadata?.annotations?.chart_url || '';
 
   const initialValues: HelmInstallUpgradeFormData = {
     releaseName: initialReleaseName || helmChartName || '',
-    chartURL: initialChartURL,
+    chartURL: resolvedChartURL,
     chartIndexEntry: indexEntry,
     // Fall back to the catalog query param so the version dropdown can resolve
     // index entries even if the initial chart fetch fails (e.g. bad OCI tag).
