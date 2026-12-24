@@ -158,46 +158,86 @@ const fetchNamespaceMetrics = (): Promise<NamespaceMetrics | void> => {
 
 const DNS_LABEL_RE = /^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/;
 
-const fetchNamespaceTenancyMetrics = async (namespaces: string[]) => {
-  if (!PROMETHEUS_TENANCY_BASE_PATH || namespaces.length === 0) {
-    return {};
-  }
+export const TENANCY_METRICS_MAX_CONCURRENT_REQUESTS = 6;
+
+// The tenancy endpoint accepts one namespace per query, so requests are capped instead of batched.
+export const fetchNamespaceTenancyMetrics = async (namespaces: string[], signal: AbortSignal) => {
+  const metrics: NamespaceMetrics = { memory: {}, cpu: {} };
   const sanitizedNamespaces = namespaces.filter((ns) => DNS_LABEL_RE.test(ns));
-  if (sanitizedNamespaces.length === 0) {
-    return {};
+  if (!PROMETHEUS_TENANCY_BASE_PATH || sanitizedNamespaces.length === 0) {
+    return metrics;
   }
-  const results = await Promise.all(
-    sanitizedNamespaces.map(async (ns) => {
-      const metrics = [
-        {
-          key: 'memory',
-          query: `sum(container_memory_working_set_bytes{namespace='${ns}',container='',pod!=''}) BY (namespace)`,
-        },
-        {
-          key: 'cpu',
-          query: `namespace:container_cpu_usage:sum{namespace='${ns}'}`,
-        },
-      ];
-      const metricResults = await Promise.all(
-        metrics.map(async ({ key, query }) => {
-          const url = `${PROMETHEUS_TENANCY_BASE_PATH}/api/v1/query?namespace=${ns}&query=${encodeURIComponent(query)}`;
-          try {
-            const {
-              data: { result },
-            } = await coFetchJSON(url);
-            if (result.length === 0) {
-              return {};
-            }
-            return { [key]: { [ns]: Number(result[0].value[1]) } };
-          } catch {
-            return {};
-          }
-        }),
-      );
-      return _.merge({}, ...metricResults);
-    }),
-  );
-  return _.merge({}, ...results);
+  const requests = sanitizedNamespaces.flatMap((ns) => [
+    {
+      ns,
+      key: 'memory' as const,
+      query: `sum(container_memory_working_set_bytes{namespace='${ns}',container='',pod!=''}) BY (namespace)`,
+    },
+    { ns, key: 'cpu' as const, query: `namespace:container_cpu_usage:sum{namespace='${ns}'}` },
+  ]);
+  let next = 0;
+  const worker = async () => {
+    while (next < requests.length && !signal.aborted) {
+      const { ns, key, query } = requests[next++];
+      const url = `${PROMETHEUS_TENANCY_BASE_PATH}/api/v1/query?namespace=${ns}&query=${encodeURIComponent(query)}`;
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const { data } = await coFetchJSON(url, 'GET', { signal });
+        if (data.result.length > 0) {
+          metrics[key][ns] = Number(data.result[0].value[1]);
+        }
+      } catch {
+        // A failed namespace leaves its cells empty.
+      }
+    }
+  };
+  await Promise.all(_.times(TENANCY_METRICS_MAX_CONCURRENT_REQUESTS, worker));
+  return metrics;
+};
+
+export const useNamespaceMetricsPoll = (
+  showMetrics: boolean,
+  canGetNS: boolean,
+  namespaces: string[],
+) => {
+  const dispatch = useConsoleDispatch();
+  // Watch updates create a new array each time; restart polling only when the names change.
+  const namespacesKey = [...namespaces].sort().join(',');
+
+  // TODO Utilize usePoll hook
+  useEffect(() => {
+    if (!showMetrics || flagPending(canGetNS)) {
+      return;
+    }
+    const controller = new AbortController();
+    const updateMetrics = async () => {
+      try {
+        const result = canGetNS
+          ? await fetchNamespaceMetrics()
+          : await fetchNamespaceTenancyMetrics(
+              namespacesKey ? namespacesKey.split(',') : [],
+              controller.signal,
+            );
+        if (result && !controller.signal.aborted) {
+          dispatch(UIActions.setNamespaceMetrics(result));
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    };
+    let id;
+    const poll = async () => {
+      await updateMetrics();
+      if (!controller.signal.aborted) {
+        id = setTimeout(poll, 30 * 1000);
+      }
+    };
+    poll();
+    return () => {
+      controller.abort();
+      clearTimeout(id);
+    };
+  }, [dispatch, showMetrics, canGetNS, namespacesKey]);
 };
 
 const namespaceColumnInfo = [
@@ -732,7 +772,6 @@ export const ProjectsTable: FC<ProjectsTableProps> = (props) => {
 
 const ProjectList: FC<ProjectListProps> = (props) => {
   const { t } = useTranslation('public');
-  const dispatch = useConsoleDispatch();
   const canGetNS = useFlag(FLAGS.CAN_GET_NS);
   const isPrometheusAvailable = usePrometheusGate();
   const showMetrics = isPrometheusAvailable;
@@ -745,37 +784,7 @@ const ProjectList: FC<ProjectListProps> = (props) => {
     [props.data],
   );
 
-  // TODO Utilize usePoll hook
-  useEffect(() => {
-    if (!showMetrics || flagPending(canGetNS)) {
-      return;
-    }
-    let active = true;
-    const updateMetrics = async () => {
-      try {
-        const result = canGetNS
-          ? await fetchNamespaceMetrics()
-          : await fetchNamespaceTenancyMetrics(namespaces);
-        if (active) {
-          dispatch(UIActions.setNamespaceMetrics(result));
-        }
-      } catch (e) {
-        console.error(e);
-      }
-    };
-    let id;
-    const poll = async () => {
-      await updateMetrics();
-      if (active) {
-        id = setTimeout(poll, 30 * 1000);
-      }
-    };
-    poll();
-    return () => {
-      active = false;
-      clearTimeout(id);
-    };
-  }, [dispatch, showMetrics, canGetNS, namespaces]);
+  useNamespaceMetricsPoll(showMetrics, canGetNS, namespaces);
 
   const requesterFilterOptions = useMemo(
     () => [
