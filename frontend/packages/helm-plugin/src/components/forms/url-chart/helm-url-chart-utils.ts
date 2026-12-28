@@ -1,8 +1,8 @@
 // OCI content digests use algorithm:encoded (e.g. sha256:<64 hex>).
-export const OCI_DIGEST_RE = /^[a-z0-9]+(?:[+._-][a-z0-9]+)*:[a-zA-Z0-9=_-]+$/;
+const OCI_DIGEST_RE = /^[a-z0-9]+(?:[+._-][a-z0-9]+)*:[a-zA-Z0-9=_-]+$/;
 
 /** Trim and decode a chart version / digest pasted from a URL. */
-export const normalizeChartVersion = (version: string): string => {
+const normalizeChartVersion = (version: string): string => {
   try {
     return decodeURIComponent(version).trim();
   } catch {
@@ -16,8 +16,13 @@ export const isOCIDigest = (version: string): boolean =>
 // Optional whitespace after @ (common when pasting digests).
 const OCI_DIGEST_SUFFIX_RE = /@\s*[a-z0-9]+(?:[+._-][a-z0-9]+)*:[a-zA-Z0-9=_-]+$/i;
 
-const stripOCIRef = (chartURL: string): string =>
-  chartURL.replace(OCI_DIGEST_SUFFIX_RE, '').replace(/:[^/@]+$/, '');
+// OCI delimiter is @; also accept percent-encoded %40.
+const normalizeOCIDigestDelimiter = (value: string): string => value.replace(/%40/gi, '@');
+
+const stripOCIRef = (chartURL: string): string => {
+  const normalizedChartURL = normalizeOCIDigestDelimiter(chartURL);
+  return normalizedChartURL.replace(OCI_DIGEST_SUFFIX_RE, '').replace(/:[^/@]+$/, '');
+};
 
 // Only OCI refs use tag (:version) or digest (@sha256:...); HTTP(S) .tgz URLs are left as-is.
 export const getFullChartURL = (chartURL: string, chartVersion: string): string => {
@@ -31,13 +36,14 @@ export const getFullChartURL = (chartURL: string, chartVersion: string): string 
 
 /** Parse chart name and version/digest from an OCI path filename (last path segment). */
 export const parseOCIChartRef = (filename: string): { chartName: string; chartVersion: string } => {
-  const atIdx = filename.lastIndexOf('@');
+  const normalizedFilename = normalizeOCIDigestDelimiter(filename);
+  const atIdx = normalizedFilename.lastIndexOf('@');
   if (atIdx >= 0) {
     return {
-      chartName: filename.slice(0, atIdx).trim(),
-      chartVersion: normalizeChartVersion(filename.slice(atIdx + 1)),
+      chartName: normalizedFilename.slice(0, atIdx).trim(),
+      chartVersion: normalizeChartVersion(normalizedFilename.slice(atIdx + 1)),
     };
   }
-  const [chartName, chartVersion = ''] = filename.split(':');
+  const [chartName, chartVersion = ''] = normalizedFilename.split(':');
   return { chartName, chartVersion: normalizeChartVersion(chartVersion) };
 };

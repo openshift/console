@@ -97,3 +97,19 @@ describe('getFullChartURL whitespace', () => {
     );
   });
 });
+
+describe('encoded OCI digest delimiter', () => {
+  const digest = 'sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789';
+
+  it('parses and rebuilds a single digest when @ is percent-encoded', () => {
+    const encoded = `oci://registry.example.com:5000/charts/mychart%40${digest}`;
+    const { chartName, chartVersion } = parseOCIChartRef(encoded.split('/').pop());
+    expect(chartName).toBe('mychart');
+    expect(chartVersion).toBe(digest);
+
+    const full = getFullChartURL(encoded, chartVersion);
+    expect(full).toBe(`oci://registry.example.com:5000/charts/mychart@${digest}`);
+    expect(full).not.toMatch(/%40/i);
+    expect((full.match(/@/g) || []).length).toBe(1);
+  });
+});
