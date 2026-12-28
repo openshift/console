@@ -42,12 +42,12 @@ import (
 )
 
 const (
-	configNamespace     = "openshift-config"
-	warning             = "console-warning"
-	ErrorMessage        = "The following repositories seem to be invalid or unreachable: "
-	maxIndexFileSize    = 10 << 20         // 10 MB
-	maxOCIBlobSize      = 1 << 20          // 1 MB
-	maxOCIPullTotal     = 2 << 20          // 2 MB
+	configNamespace           = "openshift-config"
+	warning                   = "console-warning"
+	ErrorMessage              = "The following repositories seem to be invalid or unreachable: "
+	maxIndexFileSize          = 10 << 20         // 10 MB
+	maxOCIBlobSize            = 1 << 20          // 1 MB
+	maxOCIPullTotal           = 2 << 20          // 2 MB
 	ociTagListTimeout         = 30 * time.Second // whole list, all pages (version dropdown)
 	ociTagListPageSize        = 100              // `n` on each tags/list request
 	ociTagListMaxPages        = 20               // hard stop for full version listing
@@ -56,10 +56,10 @@ const (
 	ociCatalogMaxVersions     = 1                // catalog index carries a single version entry
 	ociIndexCacheTTL          = 5 * time.Minute  // reuse OCI synthetic index between loads
 	ociIndexHTTPTimeout       = 30 * time.Second // Docker Hub tag pages often exceed a 5s client timeout
-	svVersionCore       = `\d+\.\d+\.\d+`
-	svId                = `[a-zA-Z0-9-]+`
-	svPrereleaseOpt     = `(?:-` + svId + `(?:\.` + svId + `)*)?`
-	svBuildOpt          = `(?:\+` + svId + `(?:\.` + svId + `)*)?`
+	svVersionCore             = `\d+\.\d+\.\d+`
+	svId                      = `[a-zA-Z0-9-]+`
+	svPrereleaseOpt           = `(?:-` + svId + `(?:\.` + svId + `)*)?`
+	svBuildOpt                = `(?:\+` + svId + `(?:\.` + svId + `)*)?`
 )
 
 var (
