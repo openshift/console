@@ -440,7 +440,7 @@ func TestInstallChartFromURL(t *testing.T) {
 		{
 			testName:       "valid OCI chart URL",
 			releaseName:    "valid-chart-path",
-			chartPath:      "oci://localhost:5000/helm-charts/mychart:0.1.0",
+			chartPath:      "oci://localhost:5555/helm-charts/mychart:0.1.0",
 			chartName:      "mychart",
 			chartVersion:   "0.1.0",
 			plainHTTP:      true,
