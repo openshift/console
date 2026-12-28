@@ -1,2 +1,3 @@
 #!/bin/bash
-echo quit | openssl s_client -showcerts -servername localhost -connect localhost:9443 > cacert.pem
+# Trust the CA from createTlsSecrets.sh (not the scraped server leaf).
+cp ca.crt cacert.pem

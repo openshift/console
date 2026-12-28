@@ -110,7 +110,9 @@ func chartVersionFromURL(raw string) string {
 
 		// OCI ref tag is the segment after the last ':' in the path (host may be host/link:tag for version)
 		if i := strings.LastIndex(u.Path, ":"); i >= 0 {
-			return u.Path[i+1:]
+			tag := u.Path[i+1:]
+			// OCI tags cannot contain '+'; return '_' form for URL trimming.
+			return strings.ReplaceAll(tag, "+", "_")
 		}
 	case "http", "https":
 		// Extract the chart version from the filename.
@@ -141,7 +143,10 @@ func InstallChart(ns, name, url string, vals map[string]interface{}, conf *actio
 			return nil, err
 		}
 	} else {
-		chartInfo = getChartInfoFromIndexEntry(indexEntry, ns, url)
+		chartInfo, err = getChartInfoFromIndexEntry(indexEntry, ns, url)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Validate the URL before setting up authentication so a rejected URL
@@ -232,7 +237,10 @@ func InstallChartAsync(ns, name, url string, vals map[string]interface{}, conf *
 			return nil, err
 		}
 	} else {
-		chartInfo = getChartInfoFromIndexEntry(indexEntry, ns, url)
+		chartInfo, err = getChartInfoFromIndexEntry(indexEntry, ns, url)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Validate the URL before setting up authentication so a rejected URL
@@ -387,6 +395,11 @@ func InstallChartFromURL(ns, name, url string, vals map[string]interface{}, conf
 	}
 	// Remove version from OCI URLs as LocateChart will use chartPathOptions.Version to resolve tag.
 	if strings.HasPrefix(url, "oci://") {
+		// Registry tags use _; ChartPathOptions.Version needs semver "+" for build metadata
+		// (Helm converts +↔_ when talking to the registry).
+		ociTag := strings.ReplaceAll(version, "+", "_")
+		version = strings.ReplaceAll(version, "_", "+")
+		url = strings.TrimSuffix(url, ":"+ociTag)
 		url = strings.TrimSuffix(url, ":"+version)
 	}
 	cmd.ChartPathOptions.Version = version

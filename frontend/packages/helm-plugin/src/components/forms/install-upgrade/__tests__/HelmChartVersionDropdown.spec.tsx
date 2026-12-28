@@ -1,9 +1,10 @@
-import { screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { Formik } from 'formik';
-import { renderWithProviders } from '@console/shared/src/test-utils/unit-test-utils';
 import { HelmActionType } from '../../../../types/helm-types';
-import { getChartEntriesByName, getChartVersions } from '../../../../utils/helm-utils';
+import { getChartEntriesByName, getChartURL, getChartVersions } from '../../../../utils/helm-utils';
 import HelmChartVersionDropdown from '../HelmChartVersionDropdown';
+
+// Formik + mocks only; no Redux/router providers required.
 
 jest.mock('@console/shared/src/components/formik-fields/DropdownField', () => ({
   DropdownField: ({ label, title, disabled, helpText, name }: any) => (
@@ -17,8 +18,10 @@ jest.mock('@console/shared/src/components/formik-fields/DropdownField', () => ({
   ),
 }));
 
+const emptyChartRepositories = [];
 jest.mock('@console/internal/components/utils/k8s-watch-hook', () => ({
-  useK8sWatchResource: jest.fn(() => [[], true, null]),
+  // Stable list reference so the versions effect does not re-run every render.
+  useK8sWatchResource: jest.fn(() => [emptyChartRepositories, true, null]),
 }));
 
 jest.mock('@console/shared/src/hooks/useWarningModal', () => ({
@@ -26,8 +29,9 @@ jest.mock('@console/shared/src/hooks/useWarningModal', () => ({
 }));
 
 const mockCoFetch = jest.fn();
+const mockCoFetchJSON = jest.fn();
 jest.mock('@console/shared/src/utils/console-fetch', () => ({
-  coFetchJSON: jest.fn(),
+  coFetchJSON: (...args: any[]) => mockCoFetchJSON(...args),
   coFetch: (...args: any[]) => mockCoFetch(...args),
 }));
 
@@ -87,7 +91,7 @@ const defaultProps = {
 };
 
 const renderDropdown = (props = {}) =>
-  renderWithProviders(
+  render(
     <Formik initialValues={formikInitialValues} onSubmit={jest.fn()}>
       <HelmChartVersionDropdown {...defaultProps} {...props} />
     </Formik>,
@@ -95,6 +99,8 @@ const renderDropdown = (props = {}) =>
 
 describe('HelmChartVersionDropdown', () => {
   beforeEach(() => {
+    mockCoFetch.mockClear();
+    mockCoFetchJSON.mockClear();
     mockCoFetch.mockResolvedValue({ text: () => Promise.resolve(indexYaml) });
     (getChartEntriesByName as jest.Mock).mockReturnValue([
       { version: '2.0.0', repoName: 'my-repo' },
@@ -117,6 +123,15 @@ describe('HelmChartVersionDropdown', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('dropdown-disabled')).not.toBeInTheDocument();
     });
+  });
+
+  it('should show loading title while chart versions are fetching', () => {
+    mockCoFetch.mockReturnValue(new Promise(() => {}));
+
+    renderDropdown();
+
+    expect(screen.getByTestId('dropdown-title')).toHaveTextContent('Loading versions ...');
+    expect(screen.getByTestId('dropdown-disabled')).toBeVisible();
   });
 
   it('should display the current chart version in the dropdown title', async () => {
@@ -173,9 +188,156 @@ describe('HelmChartVersionDropdown', () => {
   it('should fetch chart index from the correct namespace', async () => {
     renderDropdown({ namespace: 'my-namespace' });
 
-    expect(mockCoFetch).toHaveBeenCalledWith('/api/helm/charts/index.yaml?namespace=my-namespace');
+    expect(mockCoFetch).toHaveBeenCalledWith(
+      '/api/helm/charts/index.yaml?namespace=my-namespace&repo=my-repo',
+    );
     await waitFor(() => {
       expect(screen.queryByTestId('dropdown-disabled')).not.toBeInTheDocument();
+    });
+  });
+
+  it('should not fetch versions for URL-installed releases', async () => {
+    render(
+      <Formik
+        initialValues={{ ...formikInitialValues, isURLInstall: true, chartRepoName: '' }}
+        onSubmit={jest.fn()}
+      >
+        <HelmChartVersionDropdown {...defaultProps} helmAction={HelmActionType.Upgrade} />
+      </Formik>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('dropdown-disabled')).toBeVisible();
+    });
+    expect(mockCoFetch).not.toHaveBeenCalled();
+  });
+
+  it('should resolve chartRepoName and refetch full versions when repo is missing', async () => {
+    (getChartEntriesByName as jest.Mock).mockImplementation(
+      (_entries, _name, repoName?: string) => {
+        if (!repoName) {
+          return [
+            {
+              version: '1.0.0',
+              repoName: 'My-Repo',
+              indexEntry: 'test-chart--my-repo',
+              urls: ['oci://example.com/test-chart:1.0.0'],
+            },
+          ];
+        }
+        return [
+          {
+            version: '2.0.0',
+            repoName: 'My-Repo',
+            indexEntry: 'test-chart--my-repo',
+            urls: ['oci://example.com/test-chart:2.0.0'],
+          },
+          {
+            version: '1.0.0',
+            repoName: 'My-Repo',
+            indexEntry: 'test-chart--my-repo',
+            urls: ['oci://example.com/test-chart:1.0.0'],
+          },
+        ];
+      },
+    );
+    (getChartVersions as jest.Mock).mockImplementation((entries: { version: string }[]) =>
+      Object.fromEntries(entries.map((e) => [`${e.version}--My-Repo`, e.version])),
+    );
+
+    // Installed tag differs from catalog-fast entry; OCI ref (sans tag) must still match.
+    render(
+      <Formik
+        initialValues={{
+          ...formikInitialValues,
+          chartRepoName: '',
+          chartVersion: '2.5.0',
+          chartURL: 'oci://example.com/test-chart:2.5.0',
+          isURLInstall: false,
+        }}
+        onSubmit={jest.fn()}
+      >
+        <HelmChartVersionDropdown
+          {...defaultProps}
+          chartVersion="2.5.0"
+          helmAction={HelmActionType.Upgrade}
+          chartIndexEntry=""
+        />
+      </Formik>,
+    );
+
+    await waitFor(() => {
+      expect(mockCoFetch).toHaveBeenCalledWith(
+        '/api/helm/charts/index.yaml?namespace=test-ns&repo=my-repo',
+      );
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId('dropdown-disabled')).not.toBeInTheDocument();
+      expect(screen.getByTestId('dropdown-help')).toHaveTextContent(
+        'Select the version to upgrade to.',
+      );
+    });
+  });
+
+  it('should sync bare chartVersion to version--repo dropdown key', async () => {
+    (getChartVersions as jest.Mock).mockReturnValue({
+      '2.0.0--My-Repo': '2.0.0',
+      '1.0.0--My-Repo': '1.0.0',
+    });
+
+    renderDropdown({ chartVersion: '1.0.0' });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('dropdown-title')).toHaveTextContent('1.0.0');
+      expect(screen.queryByTestId('dropdown-disabled')).not.toBeInTheDocument();
+    });
+  });
+
+  it('should select the newest version when install version is not in the list', async () => {
+    (getChartEntriesByName as jest.Mock).mockReturnValue([
+      {
+        version: '2.0.0',
+        repoName: 'My-Repo',
+        indexEntry: 'test-chart--my-repo',
+        urls: ['oci://example.com/test-chart:2.0.0'],
+      },
+      {
+        version: '1.5.0',
+        repoName: 'My-Repo',
+        indexEntry: 'test-chart--my-repo',
+        urls: ['oci://example.com/test-chart:1.5.0'],
+      },
+    ]);
+    (getChartVersions as jest.Mock).mockReturnValue({
+      '2.0.0--My-Repo': '2.0.0',
+      '1.5.0--My-Repo': '1.5.0',
+    });
+    (getChartURL as jest.Mock).mockReturnValue('oci://example.com/test-chart:2.0.0');
+    mockCoFetchJSON.mockResolvedValue({
+      metadata: { name: 'test-chart', version: '2.0.0' },
+      values: {},
+    });
+
+    render(
+      <Formik
+        initialValues={{ ...formikInitialValues, chartVersion: '0.9.0' }}
+        onSubmit={jest.fn()}
+      >
+        {({ values }) => (
+          <HelmChartVersionDropdown
+            {...defaultProps}
+            chartVersion={values.chartVersion}
+            helmAction={HelmActionType.Create}
+          />
+        )}
+      </Formik>,
+    );
+
+    await waitFor(() => {
+      expect(mockCoFetchJSON).toHaveBeenCalledWith(
+        expect.stringContaining(encodeURIComponent('oci://example.com/test-chart:2.0.0')),
+      );
+      expect(screen.getByTestId('dropdown-title')).toHaveTextContent('2.0.0');
     });
   });
 });

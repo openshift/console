@@ -33,6 +33,9 @@ var (
 	// ErrIndexNotHelm is returned when the response is not a Helm repository
 	// index. The response body is not included.
 	ErrIndexNotHelm = errors.New("retrieved file is not a Helm repository index")
+	// ErrIndexNotOCI is returned when the response is not an OCI index. The
+	// response body is not included.
+	ErrIndexNotOCI = errors.New("retrieved file is not an OCI index")
 )
 
 // Match credential failures without treating a chart version such as 1.2.401
@@ -173,4 +176,21 @@ func safeChartStructureError(err error) (error, bool) {
 	default:
 		return nil, false
 	}
+}
+
+// SanitizeIndexError classifies a repository index / OCI index-synthesis failure.
+// Upstream text (bodies, signed URL query params) is never returned.
+func SanitizeOCIIndexError(err error) error {
+	if err == nil {
+		return nil
+	}
+	lower := strings.ToLower(omitRequestURLs(err.Error()))
+	if authPattern.MatchString(lower) {
+		return ErrIndexAuthentication
+	}
+	if inaccessible(lower) {
+		return ErrIndexFileNotFound
+	}
+	return ErrIndexNotOCI
+
 }

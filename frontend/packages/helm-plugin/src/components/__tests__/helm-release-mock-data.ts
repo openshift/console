@@ -167,6 +167,7 @@ export const mockIBMHelmChartData: HelmChartMetaData[] = [
     ],
     version: '1.0.3',
     repoName: 'IBM Helm Repo',
+    indexEntry: 'hazelcast-enterprise--ibm-helm-repo',
   },
   {
     apiVersion: 'v1',
@@ -177,6 +178,7 @@ export const mockIBMHelmChartData: HelmChartMetaData[] = [
     ],
     version: '1.0.2',
     repoName: 'IBM Helm Repo',
+    indexEntry: 'hazelcast-enterprise--ibm-helm-repo',
   },
   {
     appVersion: '3.10.5',
@@ -188,6 +190,7 @@ export const mockIBMHelmChartData: HelmChartMetaData[] = [
     ],
     version: '1.0.1',
     repoName: 'IBM Helm Repo',
+    indexEntry: 'hazelcast-enterprise--ibm-helm-repo',
   },
 ];
 
@@ -201,6 +204,7 @@ export const mockRedhatHelmChartData: HelmChartMetaData[] = [
     ],
     version: '1.0.2',
     repoName: 'Red Hat Helm Repo',
+    indexEntry: 'hazelcast-enterprise--redhat-helm-repo',
   },
   {
     appVersion: '3.10.5',
@@ -212,6 +216,7 @@ export const mockRedhatHelmChartData: HelmChartMetaData[] = [
     ],
     version: '1.0.1',
     repoName: 'Red Hat Helm Repo',
+    indexEntry: 'hazelcast-enterprise--redhat-helm-repo',
   },
 ];
 

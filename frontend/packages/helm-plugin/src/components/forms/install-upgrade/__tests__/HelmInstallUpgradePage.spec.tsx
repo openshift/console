@@ -38,6 +38,7 @@ jest.mock('@console/shared/src/utils/console-fetch', () => ({
   coFetchJSON: (...args: unknown[]) => mockCoFetchJSON(...args),
 }));
 
+const mockGetChartValuesYAML = jest.fn();
 jest.mock('../../../../utils/helm-utils', () => ({
   getHelmActionConfig: () => ({
     type: 'Create',
@@ -46,7 +47,7 @@ jest.mock('../../../../utils/helm-utils', () => ({
     fetch: jest.fn(),
     redirectURL: '/topology',
   }),
-  getChartValuesYAML: () => 'key: value',
+  getChartValuesYAML: (...args: unknown[]) => mockGetChartValuesYAML(...args),
   getChartReadme: () => '# README',
   fetchHelmRelease: jest.fn(),
   loadHelmManifestResources: () => [],
@@ -57,14 +58,28 @@ jest.mock('../../../../utils/helm-validation-utils', () => ({
   getHelmActionValidationSchema: () => ({}),
 }));
 
+jest.mock('@console/shared/src/components/dynamic-form/utils', () => ({
+  prune: (data: unknown) => data,
+}));
+
 jest.mock('../HelmChartMetaDescription', () => ({
   __esModule: true,
   default: () => <div data-test="chart-meta" />,
 }));
 
+let formProps:
+  | {
+      chartHasValues: boolean;
+      onVersionChange: (chart: unknown) => void;
+    }
+  | undefined;
+
 jest.mock('../HelmInstallUpgradeForm', () => ({
   __esModule: true,
-  default: () => <div data-test="helm-form">Helm Form</div>,
+  default: (props: typeof formProps) => {
+    formProps = props;
+    return <div data-test="helm-form">Helm Form</div>;
+  },
 }));
 
 jest.mock('../../url-chart/useBasicAuthSecretDropdown', () => ({
@@ -103,7 +118,9 @@ describe('HelmInstallUpgradePage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     capturedOnNamespaceChange = undefined;
+    formProps = undefined;
     mockUseActivePerspective.mockReturnValue(['admin', jest.fn()]);
+    mockGetChartValuesYAML.mockReturnValue('key: value');
     mockCoFetchJSON.mockResolvedValue({
       metadata: { name: 'test-chart', version: '1.0.0', appVersion: '1.0', annotations: {} },
       values: {},
@@ -164,5 +181,33 @@ describe('HelmInstallUpgradePage', () => {
     renderComponent();
 
     expect(screen.getByTestId('loading-box')).toBeVisible();
+  });
+
+  it('keeps chartHasValues when version changes if initial YAML came from release config', async () => {
+    mockGetChartValuesYAML.mockReturnValue('');
+    mockCoFetchJSON.mockResolvedValue({
+      chart: {
+        metadata: { name: 'test-chart', version: '1.0.0', appVersion: '1.0', annotations: {} },
+        values: {},
+      },
+      config: { replicaCount: 2 },
+    });
+
+    renderComponent();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('helm-form')).toBeVisible();
+    });
+
+    expect(formProps.chartHasValues).toBe(true);
+
+    act(() => {
+      formProps.onVersionChange({
+        metadata: { name: 'test-chart', version: '1.1.0', appVersion: '1.0', annotations: {} },
+        values: {},
+      });
+    });
+
+    expect(formProps.chartHasValues).toBe(true);
   });
 });

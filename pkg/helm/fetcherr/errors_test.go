@@ -2,6 +2,7 @@ package fetcherr
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -113,4 +114,48 @@ func TestSanitizeChartErrorPreservesBodyFreeLocateFailures(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSanitizeOCIIndexErrorAuthenticationOmitsUpstream(t *testing.T) {
+	cases := []struct {
+		name string
+		msg  string
+	}{
+		{"dns", `Get "https://missing.example/v2/charts/mychart/tags/list": dial tcp: lookup missing.example: no such host`},
+		{"refused", `Get "https://10.0.0.1:5000/v2/...": dial tcp 10.0.0.1:5000: connect: connection refused`},
+		{"timeout", `context deadline exceeded`},
+		{"manifest unknown", `manifest unknown`},
+		{"signed CDN url", `Get "https://cdn.example/blob?X-Amz-Signature=SECRET_PAYLOAD": i/o timeout`},
+	}
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			err := SanitizeOCIIndexError(errors.New(tt.msg))
+			if err != ErrIndexFileNotFound {
+				t.Fatalf("got %v, want ErrIndexFileNotFound", err)
+			}
+			if strings.Contains(err.Error(), "SECRET_PAYLOAD") {
+				t.Fatalf("leaked upstream: %v", err)
+			}
+		})
+	}
+}
+
+func TestSanitizeOCIIndexErrorAuthOmitUpstream(t *testing.T) {
+	msg := `Get "https://registry.internal/v2/charts/mychart/tags/list": unexpected status code 401 Unauthorized: SECRET_PAYLOAD`
+	err := SanitizeOCIIndexError(errors.New(msg))
+	if err != ErrIndexAuthentication {
+		t.Fatalf("got %v, want ErrIndexAuthentication", err)
+	}
+	if strings.Contains(err.Error(), "SECRET_PAYLOAD") {
+		t.Fatalf("leaked upstream: %v", err)
+	}
+	msg = "failed to parse helm config: SECRET_PAYLOAD"
+	err = SanitizeOCIIndexError(errors.New(msg))
+	if err != ErrIndexNotOCI {
+		t.Fatalf("got %v, want ErrIndexNotOCI", err)
+	}
+	if strings.Contains(err.Error(), "SECRET_PAYLOAD") {
+		t.Fatalf("leaked upstream: %v", err)
+	}
+
 }

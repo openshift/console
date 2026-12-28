@@ -47,6 +47,7 @@ export interface HelmChartMetaData {
   urls?: string[] | null;
   kubeVersion?: string;
   repoName?: string;
+  indexEntry?: string;
 }
 
 export type HelmChartEntries = {

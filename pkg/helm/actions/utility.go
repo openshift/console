@@ -66,16 +66,25 @@ func findChartVersion(chartValue string) string {
 }
 
 func getChartInfoFromIndexEntry(
-	indexEntry, namespace, url string) *ChartInfo {
-	indexArr := strings.Split(indexEntry, "--")
-	pathsOfUrl := strings.Split(url, "/")
-	version := findChartVersion(pathsOfUrl[len(pathsOfUrl)-1])
-	return &ChartInfo{
-		RepositoryName:      indexArr[1],
-		RepositoryNamespace: namespace,
-		Name:                indexArr[0],
-		Version:             version,
+	indexEntry, namespace, chartURL string) (*ChartInfo, error) {
+	i := strings.LastIndex(indexEntry, "--")
+	if i < 0 || i > len(indexEntry)-2 || indexEntry[0:i] == "" || indexEntry[i+2:] == "" {
+		return nil, fmt.Errorf("invalid index entry %q: expected chartName--repositoryName", indexEntry)
 	}
+
+	var version string
+	if strings.HasPrefix(chartURL, "oci://") {
+		version = chartVersionFromURL(chartURL)
+	} else {
+		pathsOfUrl := strings.Split(chartURL, "/")
+		version = findChartVersion(pathsOfUrl[len(pathsOfUrl)-1])
+	}
+	return &ChartInfo{
+		RepositoryName:      indexEntry[i+2:],
+		RepositoryNamespace: namespace,
+		Name:                indexEntry[0:i],
+		Version:             version,
+	}, nil
 }
 
 // writeTempFile creates a temporary file with the given `data`. `pattern`
@@ -121,7 +130,7 @@ func getChartInfoFromChartUrl(
 		return nil, fmt.Errorf("error parsing chart URL: %v", err)
 	}
 	for _, repository := range repositories {
-		idx, err := repository.IndexFile()
+		idx, err := repository.IndexFile(true)
 		if err != nil {
 			return nil, fmt.Errorf("error producing the index file of repository %q in namespace %q: %w", repository.Name, repository.Namespace, err)
 		}

@@ -1,8 +1,10 @@
 package chartproxy
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"net"
@@ -12,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,6 +26,7 @@ import (
 	fakeclient "k8s.io/client-go/dynamic/fake"
 	k8sfake "k8s.io/client-go/kubernetes/fake"
 	fakeclienttest "k8s.io/client-go/testing"
+	"k8s.io/klog/v2"
 	"sigs.k8s.io/yaml"
 
 	"github.com/openshift/console/pkg/helm/actions/fake"
@@ -589,7 +593,7 @@ func TestHelmRepo_IndexFile(t *testing.T) {
 					}, nil
 				}
 			}
-			index, err := repo.IndexFile()
+			index, err := repo.IndexFile(false)
 			if tt.err && err == nil {
 				t.Errorf("Expected error %v but got %v", tt.err, err)
 			}
@@ -984,7 +988,7 @@ func TestHTTPClientRejectsLoopback(t *testing.T) {
 	require.NoError(t, err)
 	_, err = (helmRepo{Name: "loopback", URL: repoURL, httpClient: func() (*http.Client, error) {
 		return httpClient(nil)
-	}}).IndexFile()
+	}}).IndexFile(false)
 	require.ErrorIs(t, err, utils.ErrDisallowedHost)
 }
 
@@ -1075,6 +1079,27 @@ func TestHTTPClientAllowsReleaseAssetIndex(t *testing.T) {
 	require.EqualError(t, client.CheckRedirect(elsewhere, []*http.Request{original}), "invalid index URL")
 }
 
+func TestOCIHTTPClientAllowsCDNBlobRedirect(t *testing.T) {
+	client, err := ociHTTPClient(nil)
+	require.NoError(t, err)
+
+	registry, err := http.NewRequest(http.MethodGet, "https://registry-1.docker.io/v2/bitnamicharts/nginx/blobs/sha256:abc", nil)
+	require.NoError(t, err)
+	// Docker Hub redirects blob fetches to CloudFront; path is not index-shaped.
+	cdn, err := http.NewRequest(http.MethodGet, "https://production.cloudfront.docker.com/registry-v2/docker/registry/v2/blobs/sha256/23/2336da8c5c33df28f1344cb5e8cdc915c6de7dce364ac9cadd6d1c9d99ffe462/data?Expires=1&Signature=x&Key-Pair-Id=K", nil)
+	require.NoError(t, err)
+	require.NoError(t, client.CheckRedirect(cdn, []*http.Request{registry}))
+
+	down, err := http.NewRequest(http.MethodGet, "http://production.cloudfront.docker.com/registry-v2/blobs/sha256:abc", nil)
+	require.NoError(t, err)
+	down.Response = &http.Response{Request: registry}
+	require.EqualError(t, client.CheckRedirect(down, []*http.Request{registry}), "redirect from https to http is not allowed")
+
+	loopback, err := http.NewRequest(http.MethodGet, "https://127.0.0.1/v2/blobs/sha256:abc", nil)
+	require.NoError(t, err)
+	require.ErrorIs(t, client.CheckRedirect(loopback, []*http.Request{registry}), utils.ErrDisallowedHost)
+}
+
 func TestHelmRepo_IndexFileSanitizesFetchErrors(t *testing.T) {
 	t.Run("closed port matches a missing index", func(t *testing.T) {
 		ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -1091,7 +1116,7 @@ func TestHelmRepo_IndexFileSanitizesFetchErrors(t *testing.T) {
 				return &http.Client{Timeout: time.Second}, nil
 			},
 		}
-		_, err = repo.IndexFile()
+		_, err = repo.IndexFile(false)
 		require.ErrorIs(t, err, fetcherr.ErrIndexFileNotFound)
 		require.NotContains(t, err.Error(), "refused")
 		require.NotContains(t, err.Error(), addr)
@@ -1165,7 +1190,7 @@ func indexFromTestServer(t *testing.T, server *httptest.Server) (*helmrepo.Index
 			return server.Client(), nil
 		},
 	}
-	return repo.IndexFile()
+	return repo.IndexFile(false)
 }
 
 func ExecuteScript(filepath string, waitForCompletion bool) error {
@@ -1205,4 +1230,139 @@ func setupTestWithTls() error {
 		return err
 	}
 	return nil
+}
+
+func TestIsInstallableOCIChartTag(t *testing.T) {
+	tests := []struct {
+		tag  string
+		want bool
+	}{
+		{"1.2.3", true},
+		{"1.0.0-rc.1", true},
+		{"1.2.3-beta-2", true},
+		{"1.0.0+build.1", true},
+		{"1.0.0+build-1", true},
+		{"1.0.0-att", false},
+		{"1.0.0.sig", false},
+		{"25.2.14-metadata", false},
+		{"latest", false},
+	}
+	for _, test := range tests {
+		t.Run(test.tag, func(t *testing.T) {
+			require.Equal(t, test.want, isInstallableOCIChartTag(test.tag))
+		})
+	}
+}
+
+func TestLimitOCIIndexVersions(t *testing.T) {
+	tags := make([]string, ociIndexMaxVersions+5)
+	for i := range tags {
+		tags[i] = fmt.Sprintf("%d.0.0", len(tags)-i)
+	}
+	got := limitOCIIndexVersions(tags, ociIndexMaxVersions)
+	require.Len(t, got, ociIndexMaxVersions)
+	require.Equal(t, tags[0], got[0])
+	require.Equal(t, tags[ociIndexMaxVersions-1], got[len(got)-1])
+
+	short := []string{"2.0.0", "1.0.0"}
+	require.Equal(t, short, limitOCIIndexVersions(short, ociIndexMaxVersions))
+}
+
+func TestListOCISemVerTagsBoundsPagination(t *testing.T) {
+	var pages int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pages++
+		w.Header().Set("Content-Type", "application/json")
+		if pages == 1 {
+			w.Header().Set("Link", fmt.Sprintf(
+				`</v2/charts/mychart/tags/list?n=%d&last=1.0.0>; rel="next"`,
+				ociTagListPageSize))
+			if _, err := fmt.Fprintf(w, `{"tags":["1.0.0", "latest"]}`); err != nil {
+				t.Fatalf("write response: %v", err)
+			}
+			return
+		}
+		// No Link → listing stops
+		if _, err := fmt.Fprintf(w, `{"tags":["2.0.0","1.0.0_build.1"]}`); err != nil {
+			t.Fatalf("write response: %v", err)
+		}
+
+	}))
+	defer server.Close()
+
+	u, err := url.Parse(server.URL)
+	require.NoError(t, err)
+	ociRef := net.JoinHostPort(u.Hostname(), u.Port()) + "/charts/mychart"
+	tags, err := listOCISemVerTags(context.Background(), ociRef, server.Client(), true, ociTagListMaxPages)
+	require.NoError(t, err)
+	require.Equal(t, 2, pages)
+	require.Equal(t, []string{"2.0.0", "1.0.0", "1.0.0+build.1"}, tags)
+}
+
+func TestListOCISemVerTags(t *testing.T) {
+	var pages int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pages++
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Link", fmt.Sprintf(
+			`</v2/charts/mychart/tags/list?n=%d&last=%d>; rel="next"`,
+			ociTagListPageSize, pages))
+		if _, err := fmt.Fprintf(w, `{"tags":["0.0.%d"]}`, pages); err != nil {
+			t.Fatalf("write response: %v", err)
+		}
+
+	}))
+	defer server.Close()
+
+	u, err := url.Parse(server.URL)
+	require.NoError(t, err)
+	ociRef := net.JoinHostPort(u.Hostname(), u.Port()) + "/charts/mychart"
+	tags, err := listOCISemVerTags(context.Background(), ociRef, server.Client(), true, ociTagListMaxPages)
+	require.NoError(t, err)
+	require.Equal(t, ociTagListMaxPages, pages)
+	require.Len(t, tags, ociTagListMaxPages)
+	require.Equal(t, fmt.Sprintf("0.0.%d", ociTagListMaxPages), tags[0])
+}
+
+type errRoundTripper struct {
+	err error
+}
+
+func (e errRoundTripper) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, e.err
+}
+
+func TestGetIndexFileLogOmitsSignedCDNURL(t *testing.T) {
+	state := klog.CaptureState()
+	t.Cleanup(state.Restore)
+
+	fs := flag.NewFlagSet("test-klog", flag.ContinueOnError)
+	klog.InitFlags(fs)
+	require.NoError(t, fs.Set("v", "4"))
+
+	var buf bytes.Buffer
+	klog.SetOutput(&buf)
+	klog.LogToStderr(false)
+
+	signedErr := errors.New(`Get "https://cdn.example/blob?X-Amz-Signature=SECRET_PAYLOAD&Signature=also_secret": i/o timeout`)
+	repoURL, err := url.Parse("oci://registry.example.com/bitnamicharts/nginx")
+	require.NoError(t, err)
+	hr := helmRepo{
+		Name: "bitnami-nginx-oci",
+		URL:  repoURL,
+		httpClient: func() (*http.Client, error) {
+			return &http.Client{Transport: errRoundTripper{err: signedErr}}, nil
+		},
+	}
+
+	_, err = getIndexFile(hr, false)
+	require.ErrorIs(t, err, fetcherr.ErrIndexFileNotFound)
+
+	logs := buf.String()
+	require.Contains(t, logs, `repository "bitnami-nginx-oci"`)
+	require.NotContains(t, logs, "X-Amz-Signature")
+	require.NotContains(t, logs, "Signature=")
+	require.NotContains(t, logs, "SECRET_PAYLOAD")
+	require.NotContains(t, logs, "registry.example.com")
+	require.False(t, strings.Contains(strings.ToLower(logs), "cdn.example"))
 }

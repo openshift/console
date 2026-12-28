@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { AlertVariant } from '@patternfly/react-core';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { ExtensionHook, CatalogItem, WatchK8sResults } from '@console/dynamic-plugin-sdk';
 import { useK8sWatchResources } from '@console/internal/components/utils/k8s-watch-hook';
@@ -15,6 +16,68 @@ import { normalizeHelmCharts } from '../utils/catalog-utils';
 
 type WatchResource = {
   [key: string]: K8sResourceKind[];
+};
+
+type HelmIndexResponse = {
+  entries: HelmChartEntries;
+  annotations?: Record<string, string>;
+};
+
+type ToastApi = ReturnType<typeof useToast>;
+
+const buildIndexUrl = (namespace: string | undefined, indexSchemes?: string) => {
+  const params = new URLSearchParams();
+  if (namespace) {
+    params.set('namespace', namespace);
+  }
+  if (indexSchemes) {
+    params.set('indexSchemes', indexSchemes);
+  }
+  const qs = params.toString();
+  return qs ? `/api/helm/charts/index.yaml?${qs}` : '/api/helm/charts/index.yaml';
+};
+
+const fetchHelmIndex = async (url: string): Promise<HelmIndexResponse> => {
+  const res = await coFetch(url);
+  const yaml = await res.text();
+  return safeYAMLToJS<HelmIndexResponse>(yaml, { swallowExceptions: false });
+};
+
+const showRepoWarnings = (
+  warningData: string | undefined,
+  shownWarningRef: { current: string | undefined },
+  toast: ToastApi,
+  t: TFunction,
+) => {
+  const sessionKey = 'helm-repo-warning-shown';
+  if (
+    !warningData ||
+    warningData === shownWarningRef.current ||
+    warningData === sessionStorage.getItem(sessionKey)
+  ) {
+    return;
+  }
+  shownWarningRef.current = warningData;
+  try {
+    sessionStorage.setItem(sessionKey, warningData);
+  } catch {
+    // sessionStorage may be unavailable
+  }
+  try {
+    const repos: { name: string; error: string }[] = JSON.parse(warningData);
+    const repoList = repos.map((r) => `${r.name}: ${r.error}`).join(', ');
+    toast.addToast({
+      variant: AlertVariant.danger,
+      title: t('Helm chart repository error'),
+      content: t('The following repositories are unreachable: {{repoList}}', {
+        repoList,
+      }),
+      dismissible: true,
+      timeout: false,
+    });
+  } catch {
+    // ignore malformed annotation
+  }
 };
 
 const useHelmCharts: ExtensionHook<CatalogItem[]> = ({
@@ -48,59 +111,48 @@ const useHelmCharts: ExtensionHook<CatalogItem[]> = ({
     Object.keys(chartRepositories).length > 0 &&
     Object.values(chartRepositories).some((value) => value.loaded || !!value.loadError);
 
-  const namespaceParam = namespace ? `?namespace=${namespace}` : '';
   useEffect(() => {
     let mounted = true;
-    coFetch(`/api/helm/charts/index.yaml${namespaceParam}`)
-      .then(async (res) => {
-        if (mounted) {
-          const yaml = await res.text();
-          const json = safeYAMLToJS<{
-            entries: HelmChartEntries;
-            annotations?: Record<string, string>;
-          }>(yaml, { swallowExceptions: false });
-          setHelmCharts(json.entries);
-          const warningData = json.annotations?.['console-warning'];
-          const sessionKey = 'helm-repo-warning-shown';
-          if (
-            warningData &&
-            warningData !== shownWarningRef.current &&
-            warningData !== sessionStorage.getItem(sessionKey)
-          ) {
-            shownWarningRef.current = warningData;
-            try {
-              sessionStorage.setItem(sessionKey, warningData);
-            } catch {
-              // sessionStorage may be unavailable
-            }
-            try {
-              const repos: { name: string; error: string }[] = JSON.parse(warningData);
-              const repoList = repos.map((r) => `${r.name}: ${r.error}`).join(', ');
-              toast.addToast({
-                variant: AlertVariant.danger,
-                title: t('Helm chart repository error'),
-                content: t('The following repositories are unreachable: {{repoList}}', {
-                  repoList,
-                }),
-                dismissible: true,
-                timeout: false,
-              });
-            } catch {
-              // ignore malformed annotation
-            }
-          }
+
+    const loadCharts = async () => {
+      // HTTP first so Create → Helm release / catalog is usable quickly.
+      // OCI tag listing stays on a second request (and version dropdown uses ?repo=).
+      const httpPromise = fetchHelmIndex(buildIndexUrl(namespace, 'http,https'));
+      const ociPromise = fetchHelmIndex(buildIndexUrl(namespace, 'oci'));
+
+      try {
+        const httpIndex = await httpPromise;
+        if (!mounted) {
+          return;
         }
-      })
-      .catch((err) => {
+        setHelmCharts(httpIndex.entries ?? {});
+        setLoadedError(undefined);
+        showRepoWarnings(httpIndex.annotations?.['console-warning'], shownWarningRef, toast, t);
+      } catch (err) {
         if (mounted) {
           setHelmCharts({});
-          setLoadedError(err);
+          setLoadedError(err as APIError);
         }
-      });
+        return;
+      }
+
+      try {
+        const ociIndex = await ociPromise;
+        if (!mounted) {
+          return;
+        }
+        setHelmCharts((prev) => ({ ...(prev ?? {}), ...(ociIndex.entries ?? {}) }));
+        showRepoWarnings(ociIndex.annotations?.['console-warning'], shownWarningRef, toast, t);
+      } catch {
+        // Keep HTTP charts if the OCI wave fails.
+      }
+    };
+
+    loadCharts();
     return () => {
       mounted = false;
     };
-  }, [namespaceParam, toast, t]);
+  }, [namespace, toast, t]);
 
   const normalizedHelmCharts: CatalogItem[] = useMemo(
     () =>

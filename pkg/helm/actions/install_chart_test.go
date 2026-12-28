@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -631,6 +632,75 @@ func TestInstallChartFromURL(t *testing.T) {
 			require.NoError(t, err)
 			require.NotNil(t, rel)
 			require.Equal(t, secretName, rel.ObjectMeta.Name)
+		})
+	}
+}
+
+func TestChartVersionFromURL(t *testing.T) {
+	tests := []struct {
+		name string
+		url  string
+		want string
+	}{
+		{"oci semver tag", "oci://registry.example.com/charts/mychart:1.2.3", "1.2.3"},
+		{"oci build metadata uses underscore", "oci://registry.example.com/charts/mychart:1.2.3_build.1", "1.2.3_build.1"},
+		{"oci plus in path normalized to underscore", "oci://registry.example.com/charts/mychart:1.2.3+build.1", "1.2.3_build.1"},
+		{"oci digest has no version", "oci://registry.example.com/charts/mychart@sha256:abc", ""},
+		{"https tgz", "https://example.com/charts/mychart-1.2.3.tgz", "1.2.3"},
+		{"https tar.gz with build", "https://example.com/charts/mychart-1.2.3+build.1.tar.gz", "1.2.3+build.1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.want, chartVersionFromURL(tt.url))
+		})
+	}
+}
+
+func TestOCIInstallVersionNormalization(t *testing.T) {
+	// Mirrors InstallChartFromURL: trim with '_' tag form, ChartPathOptions.Version with '+'.
+	normalize := func(chartURL, version string) (trimmedURL, chartVersion string) {
+		if version == "" {
+			version = chartVersionFromURL(chartURL)
+		}
+		ociTag := strings.ReplaceAll(version, "+", "_")
+		chartVersion = strings.ReplaceAll(version, "_", "+")
+		trimmedURL = strings.TrimSuffix(chartURL, ":"+ociTag)
+		trimmedURL = strings.TrimSuffix(trimmedURL, ":"+chartVersion)
+		return trimmedURL, chartVersion
+	}
+
+	tests := []struct {
+		name        string
+		url         string
+		version     string
+		wantURL     string
+		wantVersion string
+	}{
+		{
+			name:        "empty version from underscore tag",
+			url:         "oci://registry.example.com/charts/mychart:1.2.3_build.1",
+			wantURL:     "oci://registry.example.com/charts/mychart",
+			wantVersion: "1.2.3+build.1",
+		},
+		{
+			name:        "empty version from plus in url path",
+			url:         "oci://registry.example.com/charts/mychart:1.2.3+build.1",
+			wantURL:     "oci://registry.example.com/charts/mychart",
+			wantVersion: "1.2.3+build.1",
+		},
+		{
+			name:        "explicit plus version",
+			url:         "oci://registry.example.com/charts/mychart:1.2.3_build.1",
+			version:     "1.2.3+build.1",
+			wantURL:     "oci://registry.example.com/charts/mychart",
+			wantVersion: "1.2.3+build.1",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gotURL, gotVersion := normalize(tt.url, tt.version)
+			require.Equal(t, tt.wantURL, gotURL)
+			require.Equal(t, tt.wantVersion, gotVersion)
 		})
 	}
 }

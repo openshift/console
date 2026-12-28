@@ -162,7 +162,7 @@ func TestProxy_IndexFile(t *testing.T) {
 				t.Error(err)
 			}
 
-			indexFile, err := p.IndexFile(tt.onlyCompatible, tt.namespace)
+			indexFile, err := p.IndexFile(tt.onlyCompatible, tt.namespace, nil, "")
 			if err != nil {
 				t.Error(err)
 			}

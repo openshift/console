@@ -1,6 +1,7 @@
 import * as fuzzy from 'fuzzysearch';
 import type { TFunction } from 'i18next';
 import * as _ from 'lodash';
+import { rcompare, valid } from 'semver';
 import type { Flatten } from '@console/internal/components/factory/list-page';
 import type { K8sResourceKind } from '@console/internal/module/k8s';
 import { modelFor, referenceFor } from '@console/internal/module/k8s';
@@ -136,6 +137,7 @@ export const getChartEntriesByName = (
       chartEntries?.[indexEntry]?.map((e) => ({
         ...e,
         repoName: chartRepositoryTitle,
+        indexEntry,
       })) ?? []
     );
   }
@@ -152,7 +154,7 @@ export const getChartEntriesByName = (
             chart?.annotations?.[CHART_NAME_ANNOTATION] === annotatedName &&
             chart?.annotations?.[PROVIDER_NAME_ANNOTATION] === providerName)
         ) {
-          acc.push({ ...chart, repoName: chartRepositoryTitle });
+          acc.push({ ...chart, repoName: chartRepositoryTitle, indexEntry: key });
         }
       });
       return acc;
@@ -181,8 +183,23 @@ export const concatVersions = (
 };
 
 export const getChartVersions = (chartEntries: HelmChartMetaData[], t: TFunction) => {
+  // Sort versions descending (greatest first); invalid semver after all valid ones.
+  const sortedEntries = [...chartEntries].sort((a, b) => {
+    const aValid = !!valid(a.version);
+    const bValid = !!valid(b.version);
+    if (aValid && bValid) {
+      return rcompare(a.version, b.version);
+    }
+    if (aValid) {
+      return -1;
+    }
+    if (bValid) {
+      return 1;
+    }
+    return (b.version || '').localeCompare(a.version || '');
+  });
   const chartVersions = _.reduce(
-    chartEntries,
+    sortedEntries,
     (obj, chart) => {
       if (!chart.urls?.length) {
         return obj;
