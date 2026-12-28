@@ -148,6 +148,9 @@ func inaccessible(lower string) bool {
 		strings.Contains(lower, "manifest unknown"),
 		strings.Contains(lower, "name unknown"),
 		strings.Contains(lower, "blob unknown"),
+		// ORAS reports missing OCI digests/tags as "...: not found"
+		strings.Contains(lower, "fetchreference") && strings.Contains(lower, "not found"),
+		strings.HasSuffix(strings.TrimSpace(lower), ": not found"),
 		strings.Contains(lower, "status code"),
 		strings.Contains(lower, "stopped after"),
 		strings.Contains(lower, "redirect from https"),
