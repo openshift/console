@@ -3,7 +3,7 @@ import { coFetch } from '@console/shared/src/utils/console-fetch';
 import { setAuthHandlerProvider } from '@console/shared/src/utils/validate-status';
 import { stripBasePath } from '../components/utils/link';
 
-const { kubeAdminLogoutURL, loginErrorURL, loginSuccessURL, loginURL, logoutRedirect, logoutURL } =
+const { kubeAdminLogoutURL, loginErrorURL, loginURL, logoutRedirect, logoutURL } =
   window.SERVER_FLAGS;
 
 export const LOGIN_ERROR_PATH = loginErrorURL
@@ -145,11 +145,12 @@ export const authSvc = {
     form.method = 'POST';
 
     // Redirect back to the console when logout is complete by passing a
-    // `then` parameter.
+    // `then` parameter. Must be an absolute URL so the OAuth server redirects
+    // back to the console origin, not to its own root path.
     const input = document.createElement('input');
     input.type = 'hidden';
     input.name = 'then';
-    input.value = loginSuccessURL;
+    input.value = new URL(loginURL, window.location.origin).href;
     form.appendChild(input);
 
     document.body.appendChild(form);
