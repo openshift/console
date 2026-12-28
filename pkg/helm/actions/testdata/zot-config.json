@@ -1,12 +1,12 @@
 {
   "distSpecVersion": "1.1.0",
   "storage": {
-    "rootDirectory": "./zot-storage-5000",
+    "rootDirectory": "./zot-storage-5555",
     "gc": false
   },
   "http": {
     "address": "127.0.0.1",
-    "port": "5000"
+    "port": "5555"
   },
   "log": {
     "level": "debug"

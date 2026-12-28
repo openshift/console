@@ -175,7 +175,8 @@ func setupTestWithoutTls() error {
 	if err := waitForTCP("127.0.0.1:9181", 30*time.Second, chartmuseumCmd); err != nil {
 		return fmt.Errorf("chartmuseum (no TLS) not ready: %w", err)
 	}
-	if err := waitForTCP("127.0.0.1:5000", 30*time.Second, zotCmd); err != nil {
+	// Prefer 5555 over Docker/AirPlay's common :5000 so local macOS runs can bind.
+	if err := waitForTCP("127.0.0.1:5555", 30*time.Second, zotCmd); err != nil {
 		return fmt.Errorf("zot (no TLS) not ready: %w", err)
 	}
 	if _, err := ExecuteScript("./testdata/uploadChartsWithoutTls.sh", true); err != nil {

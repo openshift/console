@@ -39,7 +39,7 @@ case $mode in
     $HELM push $CHARTS_DIR/mychart-0.1.0.tgz oci://$REGISTRY/helm-charts --plain-http
   ;;
   "--no-tls" )
-    REGISTRY="localhost:5000"
+    REGISTRY="localhost:5555"
     echo "Pushing mychart-0.1.0.tgz to oci://$REGISTRY/helm-charts..."
     $HELM push $CHARTS_DIR/mychart-0.1.0.tgz oci://$REGISTRY/helm-charts --plain-http
   ;;
