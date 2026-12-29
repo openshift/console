@@ -52,6 +52,7 @@ import { DetailsItem } from './utils/details-item';
 import { ResourceSummary } from './utils/details-page';
 import { SectionHeading } from './utils/headings';
 import { navFactory } from './utils/horizontal-nav';
+import { ResourceIcon } from './utils/resource-icon';
 import { ResourceLink } from './utils/resource-link';
 import { EmptyBox, LoadingBox } from './utils/status-box';
 
@@ -268,16 +269,19 @@ const getDataViewRows: GetDataViewRows<CustomResourceDefinitionKind> = (data, co
   data.map(({ obj }) => {
     const { name, namespace } = obj.metadata;
     const displayName = _.get(obj, 'spec.names.kind');
+    const crdKindRef = referenceForCRD(obj);
 
     const rowCells = {
       [tableColumnInfo[0].id]: {
         cell: (
           <span className="co-resource-item">
+            <ResourceIcon kind={crdKindRef} />
             <ResourceLink
               groupVersionKind={getGroupVersionKindForModel(CustomResourceDefinitionModel)}
               name={name}
               namespace={namespace}
               displayName={displayName}
+              hideIcon
             />
           </span>
         ),
