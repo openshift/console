@@ -85,7 +85,7 @@
     "i18next-http-backend": "^4.0.2",
     "i18next-v4-format-converter": "^1.1.2",
     "js-base64": "^3.9.4",
-    "js-yaml": "^3.15.2",
+    "js-yaml": "^3.15.3",
     "json-schema": "^0.4.0",
     "jsonpath-plus": "^11.0.1",
     "linkify-react": "^4.3.3",
